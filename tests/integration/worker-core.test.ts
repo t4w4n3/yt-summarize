@@ -18,8 +18,15 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
 import { createWorker, runWithTimeout } from '../../src/infrastructure/inbound/worker-core.ts';
-import { claimNextJob, createJob } from '../../src/infrastructure/outbound/sqlite/job-store.ts';
+import { createFilesystemArtifactStore } from '../../src/infrastructure/outbound/filesystem/artifact-store.ts';
+import {
+  claimNextJob,
+  createJob,
+  createSqliteJobStore,
+  getJob,
+} from '../../src/infrastructure/outbound/sqlite/job-store.ts';
 import { StageError } from '../../src/infrastructure/outbound/stages/process.ts';
+import { loadConfig } from '../../src/shared/config.ts';
 
 const SCHEMA = `
   CREATE TABLE jobs (
@@ -202,6 +209,64 @@ describe('worker-core — polling loop', () => {
     assert.equal(worked, false);
     const row = d.prepare('SELECT status FROM jobs WHERE id = ?').get('fresh') as { status: string };
     assert.equal(row.status, 'running'); // not reclaimed
+  });
+
+  it('runOnce prunes an expired terminal job and deletes its artifact directory', async () => {
+    const d = freshDb();
+    const artDir = fs.mkdtempSync(path.join(os.tmpdir(), 'worker-art-'));
+    try {
+      createJob(d, 'expired', 'https://youtu.be/EXPIREDEXPI');
+      claimNextJob(d);
+      const store = createSqliteJobStore(d);
+      store.markDone('expired', 'Old note', '# note');
+      d.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').run('2025-01-01T00:00:00.000Z', 'expired');
+      const artifacts = createFilesystemArtifactStore(artDir);
+      const jobDir = artifacts.ensureJobDir('expired');
+      artifacts.writeSummary('expired', '# note');
+      assert.ok(fs.existsSync(jobDir), 'fixture: artifact dir must exist before pruning');
+      const w = createWorker({
+        db: d,
+        pollMs: 1000,
+        staleAfterMs: 60_000,
+        jobTimeoutMs: 1_800_000,
+        sleep: instantSleep,
+        artifacts,
+        runtimeConfig: loadConfig({ JOB_RETENTION_MS: String(30 * 24 * 60 * 60 * 1000), MAX_TERMINAL_JOBS: '200' }),
+      });
+      const worked = await w.runOnce();
+      assert.equal(worked, false, 'no job was queued, so runOnce must return false (pruning still happens)');
+      assert.equal(getJob(d, 'expired'), null, 'the expired done job must be deleted from the store');
+      assert.equal(fs.existsSync(jobDir), false, 'the pruned job artifact directory must be removed from disk');
+    } finally {
+      fs.rmSync(artDir, { recursive: true, force: true });
+    }
+  });
+
+  it('runOnce keeps a fresh terminal job and its artifacts', async () => {
+    const d = freshDb();
+    const artDir = fs.mkdtempSync(path.join(os.tmpdir(), 'worker-art-'));
+    try {
+      createJob(d, 'fresh', 'https://youtu.be/FRESHFRESHF');
+      claimNextJob(d);
+      const store = createSqliteJobStore(d);
+      store.markDone('fresh', 'New note', '# note');
+      const artifacts = createFilesystemArtifactStore(artDir);
+      const jobDir = artifacts.ensureJobDir('fresh');
+      const w = createWorker({
+        db: d,
+        pollMs: 1000,
+        staleAfterMs: 60_000,
+        jobTimeoutMs: 1_800_000,
+        sleep: instantSleep,
+        artifacts,
+        runtimeConfig: loadConfig({ JOB_RETENTION_MS: String(30 * 24 * 60 * 60 * 1000), MAX_TERMINAL_JOBS: '200' }),
+      });
+      await w.runOnce();
+      assert.ok(getJob(d, 'fresh'), 'a fresh done job must survive the pruning pass');
+      assert.ok(fs.existsSync(jobDir), 'the fresh job artifact directory must be kept');
+    } finally {
+      fs.rmSync(artDir, { recursive: true, force: true });
+    }
   });
 
   it('start() drives a loop and stop() terminates it', async () => {

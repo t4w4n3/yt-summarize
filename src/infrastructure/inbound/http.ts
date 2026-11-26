@@ -182,6 +182,15 @@ app.post('/api/summarize', rateLimit, (req: Request<object, unknown, CreateBody>
   if (existing) {
     return res.status(200).json({ jobId: existing.id, deduped: true });
   }
+  // Intake queue cap (todo.md audit): the worker processes one job at a
+  // time, so an unbounded queue would let disk (artifacts) and paid-stage
+  // spend grow without bound. Duplicates are deduplicated above and do not
+  // consume a slot. Check + create are synchronous in this single process,
+  // so two concurrent POSTs cannot both slip past the cap.
+  if (store.countActive() >= runtimeConfig.maxActiveJobs) {
+    res.set('Retry-After', '60');
+    return res.status(429).json({ error: 'The job queue is full. Please retry later.' });
+  }
   const job = store.create({ id: crypto.randomUUID(), url, videoId, lang });
   return res.status(201).json({ jobId: job?.id });
 });
@@ -232,6 +241,12 @@ app.post('/api/jobs/:id/retry', rateLimit, (req: Request<{ id: string }>, res: R
   const existing = store.get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Job not found.' });
   if (existing.status !== 'failed') return res.status(409).json({ error: 'Only failed jobs can be retried.' });
+  // Retrying re-queues the job, so it consumes an intake slot like a new
+  // submission (same cap as POST /api/summarize).
+  if (store.countActive() >= runtimeConfig.maxActiveJobs) {
+    res.set('Retry-After', '60');
+    return res.status(429).json({ error: 'The job queue is full. Please retry later.' });
+  }
   // Conditional UPDATE inside store.retryFailed: if the job stopped being
   // failed between the check and the update, this is a no-op (null) → 409.
   const retried = store.retryFailed(req.params.id);

@@ -17,7 +17,7 @@ fs.mkdirSync(cfg.artifactsDir, { recursive: true });
 
 // Secrets are delivered via podman secrets (tmpfs at /run/secrets/*,
 // readable by `node`). The legacy GPG bind mount is gone: the host sync
-// (scripts/sync-secrets.sh) decrypts and delivers the podman secret.
+// (scripts/sync-secrets.ts) decrypts and delivers the podman secret.
 const SECRET_PATH = '/run/secrets/openrouter_key';
 if (!fs.existsSync(SECRET_PATH)) {
   console.warn(

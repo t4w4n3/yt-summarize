@@ -59,6 +59,10 @@ describe('stage ports — facade shape', () => {
       maxDownloadBytes: 500 * 1024 * 1024,
       maxWavBytes: 512 * 1024 * 1024,
       maxTranscriptBytes: 1 * 1024 * 1024,
+      maxActiveJobs: 20,
+      jobRetentionMs: 90 * 24 * 60 * 60 * 1000,
+      maxTerminalJobs: 200,
+      maxStageLogBytes: 1 * 1024 * 1024,
     };
     const ports = createPipelineStagePorts(
       {

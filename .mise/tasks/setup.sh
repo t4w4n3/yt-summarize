@@ -21,8 +21,8 @@ pnpm exec playwright install chromium
 
 echo
 # Sync the podman secret (openrouter key) so `mise run up` can run as `node`
-if [ -x "$ROOT/scripts/sync-secrets.sh" ]; then
-  "$ROOT/scripts/sync-secrets.sh" || echo "  (secrets sync skipped — GPG source absent, placeholders created)"
+if [ -f "$ROOT/scripts/sync-secrets.ts" ]; then
+  node "$ROOT/scripts/sync-secrets.ts" || echo "  (secrets sync skipped — GPG source absent, placeholders created)"
 fi
 
 echo

@@ -45,6 +45,8 @@ services:
       # src/shared/config.ts (see worker env comment for the ${VAR} pattern).
       RATE_LIMIT_MAX: "${RATE_LIMIT_MAX}"
       RATE_LIMIT_WINDOW_MS: "${RATE_LIMIT_WINDOW_MS}"
+      # Intake queue cap (audit); defaults live in src/shared/config.ts.
+      MAX_ACTIVE_JOBS: "${MAX_ACTIVE_JOBS}"
     volumes:
       - "jobs-data:/data"
     restart: "unless-stopped"
@@ -121,6 +123,12 @@ services:
       # Plafond du transcript lu par le résumeur, en octets (1 MiB par défaut)
       # (todo.md F-1 bis).
       MAX_TRANSCRIPT_BYTES: "${MAX_TRANSCRIPT_BYTES}"
+      # Retention (audit): pruned by the worker each poll; defaults in
+      # src/shared/config.ts.
+      JOB_RETENTION_MS: "${JOB_RETENTION_MS}"
+      MAX_TERMINAL_JOBS: "${MAX_TERMINAL_JOBS}"
+      # Per-job stage.log cap (audit); defaults in src/shared/config.ts.
+      MAX_STAGE_LOG_BYTES: "${MAX_STAGE_LOG_BYTES}"
       STALE_AFTER_MS: "${STALE_AFTER_MS}"
       # Mullvad: yt-dlp sort par le tunnel via le proxy SOCKS5 du service vpn
       # (seul yt-dlp est concerné — le reste du worker reste en direct).

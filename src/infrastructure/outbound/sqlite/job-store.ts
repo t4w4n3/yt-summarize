@@ -267,6 +267,43 @@ export function countDoneJobs(db: DatabaseSync, search?: string): number {
   return Number(row.c);
 }
 
+export function countActiveJobs(db: DatabaseSync): number {
+  const row = db
+    .prepare(`SELECT COUNT(*) AS c FROM jobs WHERE status IN (?, ?)`)
+    .get(STATUS.QUEUED, STATUS.RUNNING) as { c: number };
+  return Number(row.c);
+}
+
+/**
+ * Deletes terminal jobs past retention or beyond the newest-`maxTerminal`
+ * quota and returns their ids (oldest first for the expired set, then the
+ * excess). Queued/running rows are never selected: a job in flight keeps
+ * its row and its artifacts however old it is. The returned ids let the
+ * worker remove the matching artifact directories — the SQLite file itself
+ * keeps its high-water size, so its growth is bounded by the quota.
+ */
+export function pruneTerminalJobs(db: DatabaseSync, retentionMs: number, maxTerminal: number): string[] {
+  const cutoff = new Date(Date.now() - retentionMs).toISOString();
+  const expired = db
+    .prepare(
+      `SELECT id FROM jobs WHERE status IN (?, ?) AND updated_at < ? ORDER BY updated_at ASC, created_at ASC, id ASC`,
+    )
+    .all(STATUS.DONE, STATUS.FAILED, cutoff) as { id: string }[];
+  const excess = db
+    .prepare(
+      `SELECT id FROM jobs WHERE status IN (?, ?)
+       ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT -1 OFFSET ?`,
+    )
+    .all(STATUS.DONE, STATUS.FAILED, maxTerminal) as { id: string }[];
+  const ids = [...new Set([...expired, ...excess].map((row) => row.id))];
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    const placeholders = chunk.map(() => '?').join(',');
+    db.prepare(`DELETE FROM jobs WHERE id IN (${placeholders})`).run(...chunk);
+  }
+  return ids;
+}
+
 export function closeDatabase(db: DatabaseSync): void {
   db.close();
 }
@@ -369,6 +406,12 @@ export function createSqliteJobStore(db: DatabaseSync): JobStore {
     },
     countDone(search) {
       return countDoneJobs(db, search);
+    },
+    countActive() {
+      return countActiveJobs(db);
+    },
+    pruneTerminal(retentionMs, maxTerminal) {
+      return pruneTerminalJobs(db, retentionMs, maxTerminal);
     },
   };
 }

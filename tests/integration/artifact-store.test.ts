@@ -115,6 +115,19 @@ describe('ArtifactStore (filesystem adapter)', () => {
     assert.equal(capped?.length, 500);
   });
 
+  it('removeJobDir deletes the whole per-job directory, and is a no-op for a missing job', () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-store-'));
+    const store = createFilesystemArtifactStore(root);
+    const dir = store.ensureJobDir('gone');
+    store.writeSummary('gone', '# Note');
+    writeWav(dir);
+    fs.writeFileSync(path.join(dir, 'stage.log'), 'log');
+    store.removeJobDir('gone');
+    assert.equal(fs.existsSync(dir), false, 'removeJobDir must delete the whole job directory including stage.log');
+    store.removeJobDir('never-existed'); // must not throw
+    assert.equal(fs.existsSync(path.join(root, 'never-existed')), false);
+  });
+
   it('cleanup removes only the requested partials and keeps the wav/summary', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-store-'));
     const store = createFilesystemArtifactStore(root);

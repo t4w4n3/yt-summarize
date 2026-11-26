@@ -30,4 +30,6 @@ export interface ArtifactStore {
   removeTitle(jobId: string): void;
   removeFile(filePath: string | undefined): void;
   removeWav(jobId: string): void;
+  /** Removes the whole per-job directory (retention pruning). Best-effort. */
+  removeJobDir(jobId: string): void;
 }

@@ -162,6 +162,46 @@ describe('runProcess — subprocess boundary', () => {
     }
   });
 
+  it('caps the stage log at logMaxBytes even when the child outputs far more', async () => {
+    const dir = tmpDir();
+    const logPath = path.join(dir, 'stage.log');
+    try {
+      const result = await runProcess(process.execPath, ['-e', 'process.stdout.write("x".repeat(100 * 1024));'], {
+        stage: 'downloading',
+        timeoutMs: 5000,
+        logPath,
+        logMaxBytes: 1024,
+      });
+      assert.equal(result.code, 0, 'a small log cap must not fail the stage, only bound the log file');
+      const size = fs.statSync(logPath).size;
+      assert.ok(size <= 1024, `stage.log size=${size} must be <= 1024 bytes (logMaxBytes), got ${size}`);
+      assert.ok(size > 0, 'stage.log must still capture the head of the output');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('accounts for bytes already in the log from earlier stages when applying the cap', async () => {
+    const dir = tmpDir();
+    const logPath = path.join(dir, 'stage.log');
+    try {
+      fs.writeFileSync(logPath, 'y'.repeat(900));
+      await runProcess(process.execPath, ['-e', 'process.stdout.write("z".repeat(10 * 1024));'], {
+        stage: 'converting',
+        timeoutMs: 5000,
+        logPath,
+        logMaxBytes: 1024,
+      });
+      const size = fs.statSync(logPath).size;
+      assert.ok(
+        size <= 1024,
+        `stage.log size=${size} must stay <= 1024 bytes including the 900 pre-existing bytes, got ${size}`,
+      );
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('survives a stage log that cannot be opened', async () => {
     const dir = tmpDir();
     // The parent directory does not exist, so opening the log fails with ENOENT.

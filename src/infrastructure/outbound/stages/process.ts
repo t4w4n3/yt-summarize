@@ -21,6 +21,8 @@ export interface RunProcessOptions {
   env?: Record<string, string>;
   timeoutMs?: number;
   logPath?: string;
+  /** Per-job cap in bytes on the stage log file (default MAX_STAGE_LOG_BYTES). */
+  logMaxBytes?: number;
   inputPath?: string;
   stage?: string;
   onHeartbeat?: () => void;
@@ -37,6 +39,9 @@ const LOG_CLOSE_TIMEOUT_MS = 5000;
 /** Per-stream cap (stdout and stderr) on child output held in memory. */
 const MAX_STREAM_BYTES = 25 * 1024 * 1024;
 
+/** Default per-job cap on the stage log file (1 MiB, mirrors MAX_STAGE_LOG_BYTES). */
+export const MAX_STAGE_LOG_BYTES = 1 * 1024 * 1024;
+
 export interface ProcessResult {
   code: number | null;
   signal: string | null;
@@ -46,7 +51,17 @@ export interface ProcessResult {
 }
 
 export function runProcess(command: string, args: string[], options: RunProcessOptions = {}): Promise<ProcessResult> {
-  const { cwd, env, timeoutMs = 600000, logPath, inputPath, stage = 'pipeline', onHeartbeat, signal } = options;
+  const {
+    cwd,
+    env,
+    timeoutMs = 600000,
+    logPath,
+    logMaxBytes = MAX_STAGE_LOG_BYTES,
+    inputPath,
+    stage = 'pipeline',
+    onHeartbeat,
+    signal,
+  } = options;
   if (signal?.aborted) {
     return Promise.reject(new StageError(`${stage} was cancelled.`, stage));
   }
@@ -69,6 +84,22 @@ export function runProcess(command: string, args: string[], options: RunProcessO
     // stream (operator wiping a volume, a caller cleaning up), and an
     // unhandled 'error' event would take the whole worker down.
     log?.on('error', () => {});
+    // Per-job log cap: the file is shared by every stage of the job (and
+    // across retries), so count the bytes already on disk and drop output
+    // past the cap instead of letting stage.log grow without bound.
+    let logRemaining = logMaxBytes;
+    if (logPath) {
+      try {
+        logRemaining = Math.max(0, logMaxBytes - fs.statSync(logPath).size);
+      } catch {}
+    }
+    const writeLog = (text: string): void => {
+      if (!log || logRemaining <= 0) return;
+      const buf = Buffer.from(text);
+      const slice = buf.length > logRemaining ? buf.subarray(0, logRemaining) : buf;
+      logRemaining -= slice.length;
+      log.write(slice);
+    };
     /** Resolves once the log stream is closed, so callers can safely delete the job dir. */
     const closeLog = (): Promise<void> => {
       // A stream that already closed (open failed, autoDestroy) never emits
@@ -109,7 +140,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
     };
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
-    log?.write(`\n$ ${command} ${args.map((arg) => JSON.stringify(arg)).join(' ')}\n`);
+    writeLog(`\n$ ${command} ${args.map((arg) => JSON.stringify(arg)).join(' ')}\n`);
     child.stdout.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
       stdout += text;
@@ -117,7 +148,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         child.kill('SIGTERM');
         finish(reject, new StageError(`${stage} produced too much output.`, stage));
       }
-      log?.write(text);
+      writeLog(text);
     });
     child.stderr.on('data', (chunk: Buffer) => {
       const text = chunk.toString();
@@ -126,7 +157,7 @@ export function runProcess(command: string, args: string[], options: RunProcessO
         child.kill('SIGTERM');
         finish(reject, new StageError(`${stage} produced too much output.`, stage));
       }
-      log?.write(text);
+      writeLog(text);
     });
     child.on('error', (error: Error) =>
       finish(reject, new StageError(`${stage} could not start: ${error.message}`, stage)),

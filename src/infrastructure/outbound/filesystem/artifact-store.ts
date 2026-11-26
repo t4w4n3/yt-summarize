@@ -140,5 +140,10 @@ export function createFilesystemArtifactStore(artifactsDir: string): ArtifactSto
     removeWav(jobId: string): void {
       rmQuietly(pathsFor(jobId).wavPath);
     },
+    removeJobDir(jobId: string): void {
+      try {
+        fs.rmSync(pathsFor(jobId).jobDir, { recursive: true, force: true });
+      } catch {}
+    },
   };
 }

@@ -279,6 +279,63 @@ describe('shared/config — summarization model defaults', () => {
   });
 });
 
+describe('shared/config — queue and retention bounds', () => {
+  it('defaults the queue cap to 20 active jobs, retention to 90 days / 200 terminal jobs, and the stage log to 1 MiB', () => {
+    const cfg = loadConfig({});
+    assert.equal(cfg.maxActiveJobs, 20, `maxActiveJobs=${cfg.maxActiveJobs} must be 20 (queue cap)`);
+    assert.equal(
+      cfg.jobRetentionMs,
+      90 * 24 * 60 * 60 * 1000,
+      `jobRetentionMs=${cfg.jobRetentionMs} must be 90 days in ms`,
+    );
+    assert.equal(cfg.maxTerminalJobs, 200, `maxTerminalJobs=${cfg.maxTerminalJobs} must be 200 (terminal quota)`);
+    assert.equal(
+      cfg.maxStageLogBytes,
+      1 * 1024 * 1024,
+      `maxStageLogBytes=${cfg.maxStageLogBytes} must be 1048576 (1 MiB)`,
+    );
+  });
+
+  it('honours explicit MAX_ACTIVE_JOBS / JOB_RETENTION_MS / MAX_TERMINAL_JOBS / MAX_STAGE_LOG_BYTES, including through the compose literal', () => {
+    assert.equal(loadConfig({ MAX_ACTIVE_JOBS: '5' }).maxActiveJobs, 5);
+    assert.equal(loadConfig({ MAX_ACTIVE_JOBS: '${MAX_ACTIVE_JOBS:-7}' }).maxActiveJobs, 7);
+    assert.equal(loadConfig({ JOB_RETENTION_MS: '1000' }).jobRetentionMs, 1000);
+    assert.equal(loadConfig({ JOB_RETENTION_MS: '${JOB_RETENTION_MS:-2000}' }).jobRetentionMs, 2000);
+    assert.equal(loadConfig({ MAX_TERMINAL_JOBS: '42' }).maxTerminalJobs, 42);
+    assert.equal(loadConfig({ MAX_TERMINAL_JOBS: '${MAX_TERMINAL_JOBS:-43}' }).maxTerminalJobs, 43);
+    assert.equal(loadConfig({ MAX_STAGE_LOG_BYTES: '4096' }).maxStageLogBytes, 4096);
+    assert.equal(loadConfig({ MAX_STAGE_LOG_BYTES: '${MAX_STAGE_LOG_BYTES:-8192}' }).maxStageLogBytes, 8192);
+  });
+
+  it('falls back to the defaults for a non-positive or unparsable bound (a zero bound must never disable the guard)', () => {
+    for (const env of [
+      { MAX_ACTIVE_JOBS: '0' },
+      { MAX_ACTIVE_JOBS: 'abc' },
+      { JOB_RETENTION_MS: '0' },
+      { JOB_RETENTION_MS: 'abc' },
+      { MAX_TERMINAL_JOBS: '-1' },
+      { MAX_TERMINAL_JOBS: '' },
+      { MAX_STAGE_LOG_BYTES: '0' },
+      { MAX_STAGE_LOG_BYTES: 'NaN' },
+    ]) {
+      const cfg = loadConfig(env);
+      assert.ok(cfg.maxActiveJobs >= 1, `maxActiveJobs=${cfg.maxActiveJobs} for ${JSON.stringify(env)} must be >= 1`);
+      assert.ok(
+        cfg.jobRetentionMs >= 1,
+        `jobRetentionMs=${cfg.jobRetentionMs} for ${JSON.stringify(env)} must be >= 1`,
+      );
+      assert.ok(
+        cfg.maxTerminalJobs >= 1,
+        `maxTerminalJobs=${cfg.maxTerminalJobs} for ${JSON.stringify(env)} must be >= 1`,
+      );
+      assert.ok(
+        cfg.maxStageLogBytes >= 1,
+        `maxStageLogBytes=${cfg.maxStageLogBytes} for ${JSON.stringify(env)} must be >= 1`,
+      );
+    }
+  });
+});
+
 describe('shared/config — bind host (HOST)', () => {
   it('binds 127.0.0.1 by default (loopback only, never the LAN)', () => {
     assert.equal(

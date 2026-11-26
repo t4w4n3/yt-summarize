@@ -94,12 +94,12 @@ fi
 if podman secret exists openrouter_key >/dev/null 2>&1; then
   # check that the secret contains something that looks like a key
   if podman secret inspect openrouter_key >/dev/null 2>&1; then
-    ok "podman secret 'openrouter_key' exists (synced by scripts/sync-secrets.sh)"
+    ok "podman secret 'openrouter_key' exists (synced by scripts/sync-secrets.ts)"
   else
     warn "podman secret 'openrouter_key' exists but cannot be inspected"
   fi
 else
-  warn "podman secret 'openrouter_key' missing — run: bash scripts/sync-secrets.sh or mise run up (creates placeholder if no GPG)"
+  warn "podman secret 'openrouter_key' missing — run: node scripts/sync-secrets.ts or mise run up (creates placeholder if no GPG)"
 fi
 echo
 if [ "$fail" -eq 0 ]; then

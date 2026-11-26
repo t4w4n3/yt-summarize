@@ -36,6 +36,14 @@ export interface Config {
   rateLimitMax: number;
   /** Rate-limit window in ms (fixed window, per client IP). */
   rateLimitWindowMs: number;
+  /** Max jobs in flight (queued + running); new submissions are rejected beyond it. */
+  maxActiveJobs: number;
+  /** Age in ms after which terminal (done/failed) jobs and their artifacts are pruned. */
+  jobRetentionMs: number;
+  /** Max terminal (done/failed) jobs retained, newest first; older ones are pruned. */
+  maxTerminalJobs: number;
+  /** Per-job cap in bytes on the stage log file. */
+  maxStageLogBytes: number;
 }
 
 /**
@@ -75,6 +83,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     maxTranscriptBytes: boundedInt(env.MAX_TRANSCRIPT_BYTES, 1 * 1024 * 1024, 1),
     rateLimitMax: boundedInt(env.RATE_LIMIT_MAX, 10, 1),
     rateLimitWindowMs: boundedInt(env.RATE_LIMIT_WINDOW_MS, 60000, 1000),
+    // Queue + retention bounds (todo.md audit): a personal workstation
+    // submits a handful of videos, so 20 in flight is generous; terminal
+    // history is kept for a quarter (90 days) and capped at the newest 200
+    // notes. Both are operator-tunable via .env / compose.
+    maxActiveJobs: boundedInt(env.MAX_ACTIVE_JOBS, 20, 1),
+    jobRetentionMs: boundedInt(env.JOB_RETENTION_MS, 90 * 24 * 60 * 60 * 1000, 1),
+    maxTerminalJobs: boundedInt(env.MAX_TERMINAL_JOBS, 200, 1),
+    maxStageLogBytes: boundedInt(env.MAX_STAGE_LOG_BYTES, 1 * 1024 * 1024, 1),
   };
 }
 

@@ -59,6 +59,15 @@ export function createWorker(opts: WorkerOptions): Worker {
 
   async function runOnce(): Promise<boolean> {
     try {
+      // Retention (todo.md audit): prune terminal jobs past the age/quota
+      // bounds and remove their artifact directories, so jobs, artifacts
+      // and stage.log cannot grow without bound. Runs before the claim so
+      // a pruned job is never picked up; queued/running jobs are untouched
+      // by the store query itself.
+      const pruned = store.pruneTerminal(runtimeConfig.jobRetentionMs, runtimeConfig.maxTerminalJobs);
+      for (const id of pruned) artifacts.removeJobDir(id);
+      if (pruned.length > 0) console.log(`Pruned ${pruned.length} expired job(s)`);
+
       const reclaimed = store.reclaimStaleJobs(opts.staleAfterMs);
       if (reclaimed) console.log(`Re-queued ${reclaimed} stale job(s)`);
 

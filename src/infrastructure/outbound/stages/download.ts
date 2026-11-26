@@ -52,6 +52,7 @@ export async function download(
     stage: 'downloading',
     timeoutMs: context.timeoutMs,
     logPath: context.logPath,
+    logMaxBytes: cfg.maxStageLogBytes,
     onHeartbeat: context.onHeartbeat,
     signal: context.signal,
   });

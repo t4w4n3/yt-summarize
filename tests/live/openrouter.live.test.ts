@@ -25,7 +25,7 @@ import { config } from '../../src/shared/config.ts';
 
 const RUN_LIVE = process.env.RUN_LIVE_TESTS === '1';
 
-/** Decrypt the host GPG-encrypted key (same convention as scripts/sync-secrets.sh). */
+/** Decrypt the host GPG-encrypted key (same convention as scripts/sync-secrets.ts). */
 function decryptHostKey(): string | null {
   const gpgFile = path.join(os.homedir(), '.secrets', 'openrouter.gpg');
   const gnupgDir = path.join(os.homedir(), '.gnupg');

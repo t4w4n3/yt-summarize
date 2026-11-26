@@ -18,8 +18,8 @@ fi
 # The worker now reads /run/secrets/openrouter_key instead of a bind mount, so
 # non-root `node` can read it despite rootless UID mapping. Creates placeholders
 # when the GPG source is absent so compose's `external: true` does not fail.
-if [ -x "$ROOT/scripts/sync-secrets.sh" ]; then
-  "$ROOT/scripts/sync-secrets.sh" || echo "WARNING: sync-secrets failed; worker may lack credentials" >&2
+if [ -f "$ROOT/scripts/sync-secrets.ts" ]; then
+  node "$ROOT/scripts/sync-secrets.ts" || echo "WARNING: sync-secrets failed; worker may lack credentials" >&2
 fi
 
 # Existing named volumes created before the rootless migration are owned by the

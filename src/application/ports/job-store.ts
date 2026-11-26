@@ -24,6 +24,15 @@ export interface JobStore {
   retryFailed(id: string): Job | null;
   listDone(limit: number, search?: string, offset?: number): Job[];
   countDone(search?: string): number;
+  /** Jobs currently in flight (queued + running). Bounds the intake queue. */
+  countActive(): number;
+  /**
+   * Deletes terminal (done/failed) jobs older than `retentionMs`, and the
+   * oldest terminal jobs beyond `maxTerminal` (newest kept). Queued/running
+   * jobs are never touched. Returns the deleted job ids so the caller can
+   * remove their artifact directories.
+   */
+  pruneTerminal(retentionMs: number, maxTerminal: number): string[];
 }
 
 export type { JobStatus };

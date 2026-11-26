@@ -263,6 +263,101 @@ describe('JobStore (SQLite adapter)', () => {
     assert.equal(store.countDone('delta'), 0, 'countDone("delta") must be 0');
   });
 
+  it('countActive counts queued + running jobs only, not terminal ones', () => {
+    const store = freshStore();
+    assert.equal(store.countActive(), 0, 'countActive() on an empty store must be 0');
+    must(store.create({ id: 'q1', url: 'https://youtu.be/AAAAAAAAAAA', videoId: 'q1' }));
+    must(store.create({ id: 'q2', url: 'https://youtu.be/BBBBBBBBBBB', videoId: 'q2' }));
+    assert.equal(store.countActive(), 2, 'countActive() with 2 queued jobs must be 2');
+    const claimed = must(store.claimNext());
+    assert.equal(claimed.id, 'q1');
+    assert.equal(store.countActive(), 2, 'countActive() must still count the claimed (running) job');
+    must(store.markDone('q1', 'T', '# done'));
+    assert.equal(store.countActive(), 1, 'countActive() must drop the done job (1 queued left)');
+    const second = must(store.claimNext());
+    must(store.markFailed(second.id, 'boom', null));
+    assert.equal(store.countActive(), 0, 'countActive() must be 0 once every job is terminal');
+  });
+
+  it('pruneTerminal deletes terminal jobs older than the retention window and returns their ids', () => {
+    const store = freshStore();
+    for (const id of ['old-done', 'fresh-done', 'old-failed']) {
+      const job = must(store.create({ id, url: 'https://youtu.be/AAAAAAAAAAA', videoId: id }));
+      must(store.claimNext());
+      if (id === 'old-failed') must(store.markFailed(job.id, 'boom', null));
+      else must(store.markDone(job.id, `Title ${id}`, '# note'));
+    }
+    assert.ok(db);
+    db.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').run('2025-01-01T00:00:00.000Z', 'old-done');
+    db.prepare('UPDATE jobs SET updated_at = ? WHERE id = ?').run('2025-01-01T00:00:00.000Z', 'old-failed');
+    const pruned = store.pruneTerminal(30 * 24 * 60 * 60 * 1000, 200);
+    assert.deepEqual(
+      pruned.sort(),
+      ['old-done', 'old-failed'],
+      'pruneTerminal must return exactly the expired terminal ids',
+    );
+    assert.equal(store.get('old-done'), null, 'old-done must be deleted');
+    assert.equal(store.get('old-failed'), null, 'old-failed must be deleted');
+    assert.ok(store.get('fresh-done'), 'fresh-done (within the window) must be kept');
+  });
+
+  it('pruneTerminal keeps only the newest maxTerminal terminal jobs', () => {
+    const store = freshStore();
+    for (const id of ['t1', 't2', 't3']) {
+      const job = must(store.create({ id, url: 'https://youtu.be/AAAAAAAAAAA', videoId: id }));
+      must(store.claimNext());
+      must(store.markDone(job.id, `Title ${id}`, '# note'));
+    }
+    assert.ok(db);
+    db.prepare('UPDATE jobs SET created_at = ?, updated_at = ? WHERE id = ?').run(
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z',
+      't1',
+    );
+    db.prepare('UPDATE jobs SET created_at = ?, updated_at = ? WHERE id = ?').run(
+      '2026-02-01T00:00:00.000Z',
+      '2026-02-01T00:00:00.000Z',
+      't2',
+    );
+    db.prepare('UPDATE jobs SET created_at = ?, updated_at = ? WHERE id = ?').run(
+      '2026-03-01T00:00:00.000Z',
+      '2026-03-01T00:00:00.000Z',
+      't3',
+    );
+    // 365-day window: the 2026-01..03 fixtures are inside it, so only the
+    // count quota (not the age) can prune here.
+    const pruned = store.pruneTerminal(365 * 24 * 60 * 60 * 1000, 2);
+    assert.deepEqual(pruned, ['t1'], 'pruneTerminal(…, 2) with 3 fresh terminal jobs must prune only the oldest (t1)');
+    assert.deepEqual(
+      store.listDone(10).map((j) => j.id),
+      ['t3', 't2'],
+      'the newest 2 terminal jobs must be kept',
+    );
+  });
+
+  it('pruneTerminal never touches queued or running jobs, however old', () => {
+    const store = freshStore();
+    must(store.create({ id: 'queued-old', url: 'https://youtu.be/AAAAAAAAAAA', videoId: 'queued-old' }));
+    must(store.create({ id: 'running-old', url: 'https://youtu.be/BBBBBBBBBBB', videoId: 'running-old' }));
+    must(store.claimNext()); // FIFO: claims queued-old
+    must(store.claimNext()); // claims running-old — both are now running
+    assert.ok(db);
+    db.prepare('UPDATE jobs SET updated_at = ?, created_at = ? WHERE id = ?').run(
+      '2025-01-01T00:00:00.000Z',
+      '2025-01-01T00:00:00.000Z',
+      'queued-old',
+    );
+    db.prepare('UPDATE jobs SET updated_at = ?, created_at = ? WHERE id = ?').run(
+      '2025-01-01T00:00:00.000Z',
+      '2025-01-01T00:00:00.000Z',
+      'running-old',
+    );
+    const pruned = store.pruneTerminal(1, 1);
+    assert.deepEqual(pruned, [], 'pruneTerminal must prune nothing when no job is terminal');
+    assert.ok(store.get('queued-old'), 'queued-old must survive pruning');
+    assert.equal(store.get('running-old')?.status, 'running', 'running-old must survive pruning');
+  });
+
   it('reclaimStaleJobs re-queues only stale running jobs', () => {
     const store = freshStore();
     const stale = must(store.create({ id: 'stale', url: 'https://youtu.be/STALESTALEST', videoId: 'STALESTALEST' }));

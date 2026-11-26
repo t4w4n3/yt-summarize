@@ -34,6 +34,7 @@ export async function convert(
       stage: 'converting',
       timeoutMs: context.timeoutMs,
       logPath: context.logPath,
+      logMaxBytes: cfg.maxStageLogBytes,
       onHeartbeat: context.onHeartbeat,
       signal: context.signal,
     },

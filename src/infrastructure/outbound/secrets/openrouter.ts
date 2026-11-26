@@ -7,7 +7,7 @@ export { OpenRouterSecretError };
 // Single contract for secret layout — podman secret → env var
 // for the OpenRouter key. Downloads go through the Mullvad sidecar.
 // The legacy GPG bind-mount fallback (/secrets/openrouter.gpg + gnupg in the
-// worker image) was removed: the host-side sync (scripts/sync-secrets.sh)
+// worker image) was removed: the host-side sync (scripts/sync-secrets.ts)
 // decrypts with the host keyring and delivers plaintext via the podman
 // secret, so the worker image needs no gnupg and no keyring.
 
@@ -43,7 +43,7 @@ export function createOpenRouterSecretStore(options: OpenRouterSecretStoreOption
         if (!key) {
           // empty file → treat as missing, fall through
         } else if (key.includes('sk-or-missing')) {
-          // dummy placeholder from sync-secrets.sh → treat as missing
+          // dummy placeholder from sync-secrets.ts → treat as missing
         } else if (key.startsWith('sk-or-')) {
           return key;
         } else {

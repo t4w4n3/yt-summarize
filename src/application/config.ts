@@ -24,4 +24,8 @@ export interface RuntimeConfig {
   maxDownloadBytes: number;
   maxWavBytes: number;
   maxTranscriptBytes: number;
+  maxActiveJobs: number;
+  jobRetentionMs: number;
+  maxTerminalJobs: number;
+  maxStageLogBytes: number;
 }

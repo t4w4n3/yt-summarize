@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+//MISE description="Run every security static analysis: pnpm audit, Trivy (vulns/secrets/misconfig), Gitleaks (worktree + git history)"
+import { join } from 'node:path';
+import { startMetrics } from '../../scripts/metrics.ts';
+import { createDefaultDeps, runSecurity } from '../../scripts/security.ts';
+
+const ROOT = process.env.MISE_PROJECT_ROOT ?? join(import.meta.dirname, '..', '..');
+process.chdir(ROOT);
+
+const metrics = startMetrics('security', process.argv.slice(2));
+let exitCode = 0;
+try {
+  exitCode = runSecurity(ROOT, createDefaultDeps(ROOT));
+} finally {
+  metrics.end(exitCode);
+}
+process.exit(exitCode);

@@ -61,6 +61,28 @@ export function parseGitFileList(output: string, exists: (path: string) => boole
   return [...seen].sort();
 }
 
+/** Splits a mise `[files]` var (whitespace-separated) into file paths. */
+export function splitUsageFiles(raw: string | undefined): string[] {
+  if (raw === undefined) return [];
+  return raw.split(/\s+/).filter((part) => part !== '');
+}
+
+/**
+ * Resolves the files a lint task lints: the explicit `[files]` arg when
+ * given (verbatim, like the shell `read -a FILES`), else the git list
+ * for <kind> (`--changed` when <changed>, else all tracked files).
+ */
+export function resolveLintFiles(
+  kind: string,
+  explicit: string[],
+  changed: boolean,
+  runGit: RunGit,
+  exists: (path: string) => boolean = fs.existsSync,
+): string[] {
+  if (explicit.length > 0) return explicit;
+  return lintListFiles(kind, changed ? '--changed' : 'all', runGit, exists);
+}
+
 /**
  * Lists repo files belonging to <kind>, one path per line.
  *   'all'       → every tracked + untracked-but-not-ignored file

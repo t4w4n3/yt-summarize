@@ -15,7 +15,14 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { lintKindMatches, lintListFiles, parseGitFileList, type RunGit } from '../../scripts/lint-lib.ts';
+import {
+  lintKindMatches,
+  lintListFiles,
+  parseGitFileList,
+  type RunGit,
+  resolveLintFiles,
+  splitUsageFiles,
+} from '../../scripts/lint-lib.ts';
 
 describe('lint-lib — lintKindMatches', () => {
   const cases: Array<[kind: string, path: string, expected: boolean]> = [
@@ -168,6 +175,36 @@ describe('lint-lib — lintListFiles', () => {
     assert.deepEqual(
       lintListFiles('js', '--changed', git, (p) => p !== 'gone.ts'),
       ['keep.ts'],
+    );
+  });
+
+  it('splitUsageFiles splits on whitespace and drops empties (shell read -a)', () => {
+    assert.deepEqual(splitUsageFiles('a.ts b.ts'), ['a.ts', 'b.ts']);
+    assert.deepEqual(splitUsageFiles('  a.ts   b.ts  '), ['a.ts', 'b.ts']);
+    assert.deepEqual(splitUsageFiles(''), []);
+    assert.deepEqual(splitUsageFiles(undefined), []);
+  });
+
+  it('resolveLintFiles returns the explicit files verbatim, without git', () => {
+    const git: RunGit = () => {
+      throw new Error('git must not run when files are explicit');
+    };
+    assert.deepEqual(resolveLintFiles('js', ['x.ts', 'y.ts'], true, git), ['x.ts', 'y.ts']);
+  });
+
+  it('resolveLintFiles falls back to the git list (all or changed)', () => {
+    const git = fakeGit({
+      'ls-files --cached --others --exclude-standard': 'a.ts\nb.yaml\n',
+      'diff --name-only HEAD --diff-filter=ACMR': 'a.ts\n',
+      'ls-files --others --exclude-standard': '',
+    });
+    assert.deepEqual(
+      resolveLintFiles('js', [], false, git, () => true),
+      ['a.ts'],
+    );
+    assert.deepEqual(
+      resolveLintFiles('js', [], true, git, () => true),
+      ['a.ts'],
     );
   });
 

@@ -3,11 +3,15 @@
  * Independently derived literal expectations.
  */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   aggregateByTask,
   filterSince,
   findUnusedTasks,
+  listKnownTasks,
   parseMetricsFile,
   parseMetricsLine,
 } from '../../scripts/metrics-report.ts';
@@ -161,6 +165,30 @@ describe('metrics-report — aggregateByTask', () => {
 
   it('returns empty for no records', () => {
     assert.deepEqual(aggregateByTask([], { excludeNested: true, caller: 'human' }), []);
+  });
+});
+
+describe('metrics-report — listKnownTasks', () => {
+  it('lists both shell and TypeScript tasks, deduplicated and sorted', () => {
+    const root = fs.mkdtempSync(join(tmpdir(), 'metrics-known-'));
+    try {
+      const tasks = join(root, '.mise', 'tasks');
+      fs.mkdirSync(tasks, { recursive: true });
+      for (const name of ['status.sh', 'app.ts', 'lint-js.ts', 'README.md', 'app.sh']) {
+        fs.writeFileSync(join(tasks, name), '');
+      }
+      assert.deepEqual(
+        listKnownTasks(root),
+        ['app', 'lint-js', 'status'],
+        'known tasks must include .ts tasks (and dedupe a name present as both .sh and .ts)',
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('returns an empty list when the tasks directory is missing', () => {
+    assert.deepEqual(listKnownTasks('/nonexistent-root-xyz'), []);
   });
 });
 

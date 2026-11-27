@@ -264,15 +264,21 @@ export function formatTable(aggregates: TaskAggregate[]): string {
   return [header, sep, ...rows].join('\n');
 }
 
-// ── I/O + CLI (not unit-tested, integration via .mise/tasks/metrics.sh) ──
+// ── I/O + CLI (listKnownTasks/readMetricsFile unit-tested below) ──
 
+/**
+ * Every mise task name, shell or TypeScript. A name present as both
+ * `.sh` and `.ts` during a migration counts once.
+ */
 export function listKnownTasks(rootDir: string): string[] {
   try {
     const dir = join(rootDir, '.mise/tasks');
-    return readdirSync(dir)
-      .filter((f) => f.endsWith('.sh'))
-      .map((f) => f.slice(0, -3))
-      .sort();
+    const names = new Set<string>();
+    for (const entry of readdirSync(dir)) {
+      if (entry.endsWith('.sh')) names.add(entry.slice(0, -3));
+      else if (entry.endsWith('.ts')) names.add(entry.slice(0, -3));
+    }
+    return [...names].sort();
   } catch {
     return [];
   }

@@ -1,7 +1,7 @@
 // Shared file-collection helpers for the lint* mise tasks — TypeScript port
-// of scripts/lint-lib.sh. Consumers still source the .sh until phase 6;
-// this module must stay behaviour-identical to it (same kinds, same
-// exclusions, same --changed union, same on-disk filter).
+// of the former scripts/lint-lib.sh (deleted in phase 7, no consumers
+// left). Behaviour is pinned by tests/unit/lint-lib.test.ts (same kinds,
+// same exclusions, same --changed union, same on-disk filter).
 //
 // Kinds: js (JS/TS/JSON), sh (shell), yaml (non-compose YAML),
 //        compose (compose YAML), containerfile (Containerfile/Dockerfile),

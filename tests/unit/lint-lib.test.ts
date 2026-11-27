@@ -6,7 +6,8 @@
  * Why these exist: every lint-* task collects its files through
  * lintListFiles. A wrong match lints the wrong files (or a lockfile, or a
  * deleted path) and the linters fail on missing paths or silently skip
- * real files. These cases pin the shell behaviour of scripts/lint-lib.sh.
+ * real files. These cases pin the behaviour ported from the former
+ * scripts/lint-lib.sh (deleted in phase 7).
  *
  * Run: pnpm run test:unit
  */

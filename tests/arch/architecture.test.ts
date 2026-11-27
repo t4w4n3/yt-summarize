@@ -167,7 +167,7 @@ describe('architecture — layer dependencies (archunit)', () => {
       false,
       'compose worker: network_mode must be absent — the worker parses untrusted media on the isolated ' +
         'bridge network (todo.md P2), never host networking (LAN/host-loopback reachable). Bridge DNS + ' +
-        'vpn SOCKS are gated by scripts/dns-regression.sh; do not re-add host networking without it.',
+        'vpn SOCKS are gated by scripts/dns-regression.ts; do not re-add host networking without it.',
     );
     assert.equal(
       /^\s+ports:/m.test(workerBlock),

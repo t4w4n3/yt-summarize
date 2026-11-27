@@ -142,7 +142,7 @@ services:
     # Bridge network (default): the worker parses untrusted media (yt-dlp/
     # ffmpeg) without host/LAN reachability. Needs podman's aardvark-dns for
     # service-name resolution (`vpn`); external DNS is forwarded by the
-    # embedded DNS. Gated by `mise run test-dns` (scripts/dns-regression.sh)
+    # embedded DNS. Gated by `mise run test-dns` (scripts/dns-regression.ts)
     # — see todo.md P2. Do NOT re-add host networking without that gate.
     restart: "unless-stopped"
     # Runs as non-root `node` (image default); no HTTP endpoint to probe.

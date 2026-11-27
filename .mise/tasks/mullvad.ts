@@ -217,7 +217,7 @@ function podmanVpnRun(command: string[]): number {
 function cmdRun(rest: string[]): number {
   if (rest.length < 1) {
     die(
-      'Usage: mise run mullvad run -- <commande...>\nExemple: mise run mullvad run -- yt-dlp --simulate https://youtu.be/dQw4w9WgXcQ',
+      'Usage: mise run mullvad run -- <commande...>\nExemple: mise run mullvad run -- node -e "fetch(\'https://api.ipify.org\').then(r=>r.text()).then(console.log)"',
     );
   }
   console.log(`>> Dans le container VPN Mullvad: ${rest.join(' ')}`);
@@ -226,19 +226,19 @@ function cmdRun(rest: string[]): number {
 
 function cmdTest(rest: string[]): number {
   // Real-world test (needs the Mullvad account + init done).
-  // Prints the exit IP through the tunnel then simulates a yt-dlp download.
+  // Prints the exit IP through the tunnel then checks the YouTube video URL.
+  // Node fetch only: the vpn image ships node but neither curl nor yt-dlp
+  // (least-privilege split, Dockerfile `vpn` target) — the old curl probe
+  // and the yt-dlp --simulate exec both failed with `not found`.
   const url = rest[0] ?? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
   return podmanVpnRun([
     'sh',
     '-c',
-    'echo "IP de sortie via Mullvad: $(curl -s --max-time 15 https://api.ipify.org)"\nexec "$@"',
+    'echo "IP de sortie via Mullvad: $(node -e "fetch(\'https://api.ipify.org\',{signal:AbortSignal.timeout(15000)}).then(async r=>console.log((await r.text()).trim())).catch(()=>console.log(\'injoignable\'))")"\nexec "$@"',
     '_',
-    'yt-dlp',
-    '--force-ipv4',
-    '--simulate',
-    '--no-warnings',
-    '--print',
-    '%(title)s',
+    'node',
+    '-e',
+    "fetch(process.argv[1],{redirect:'manual',signal:AbortSignal.timeout(15000)}).then(r=>console.log('YouTube: '+r.status)).catch(()=>{console.log('YouTube: injoignable');process.exit(1)})",
     url,
   ]);
 }
@@ -252,7 +252,8 @@ function generateKeypairFile(file: string): void {
 function cmdDryrun(): number {
   // Validates the container plumbing (tun + NET_ADMIN + wg-quick + tunnel routing)
   // with a throwaway config (distinct keys, endpoint = real relay).
-  // Proof: curl must TIMEOUT (traffic in wg0, no valid peer).
+  // Proof: the node fetch must TIMEOUT (traffic in wg0, no valid peer).
+  // Node only: the vpn image has no curl.
   const tmpConf = '/tmp/mullvadok.conf';
   const keyA = '/tmp/.mullvad-poc-ka';
   const keyB = '/tmp/.mullvad-poc-kb';
@@ -289,8 +290,8 @@ function cmdDryrun(): number {
       'wg-quick up /cfg/wg0.conf',
       'echo "--- peer (doit être présent) ---"; wg show wg0 | grep -E "peer:|allowed"',
       'echo "--- routes (default dev wg0 attendue) ---"; ip route | grep -E "wg0|default"',
-      'echo "--- test routage: curl DOIT timeout (trafic dans wg0, clés factices) ---"',
-      'CODE=$(curl -s --max-time 4 -o /dev/null -w "%{http_code}" http://1.1.1.1 || true)',
+      'echo "--- test routage: fetch DOIT timeout (trafic dans wg0, clés factices) ---"',
+      "CODE=$(node -e \"fetch('http://1.1.1.1',{signal:AbortSignal.timeout(4000)}).then(r=>console.log(r.status)).catch(()=>console.log('000'))\")",
       'if [ "$CODE" = "000" ]; then',
       '  echo "OK: trafic routé dans wg0 (code=$CODE)"',
       'else',
@@ -352,9 +353,9 @@ function cmdScan(): number {
       'sh',
       '-c',
       'wg-quick up /cfg/wg0.conf >/dev/null 2>&1 || exit 2\n' +
-        'EXIT=$(curl -s --max-time 5 https://api.ipify.org 2>/dev/null)\n' +
-        'CODE=$(curl -s --connect-timeout 3 --max-time 6 -o /dev/null -w "%{http_code}" https://www.youtube.com 2>/dev/null)\n' +
-        'echo "$EXIT|$CODE"\n' +
+        // Node fetch only: the vpn image has no curl. redirect:'manual'
+        // keeps the curl (no -L) semantics: the raw YouTube status.
+        "node -e \"const run=async()=>{let ip='',code='000';try{const r=await fetch('https://api.ipify.org',{signal:AbortSignal.timeout(5000)});ip=(await r.text()).trim()}catch{} try{const r=await fetch('https://www.youtube.com',{redirect:'manual',signal:AbortSignal.timeout(6000)});code=String(r.status)}catch{} console.log(ip+'|'+code)};run()\"\n" +
         'wg-quick down wg0 >/dev/null 2>&1 || true',
     ]);
     const result = probed.stdout.replace(/\n+$/, '');
@@ -387,7 +388,7 @@ function cmdStatus(): number {
   console.log('');
   console.log('=== Modes ===');
   console.log("  init    paire + wg0.conf (compte API, -i, ou interactif — idem 'mise run setup')");
-  console.log('  test    IP de sortie + download yt-dlp simulé via le tunnel');
+  console.log('  test    IP de sortie + YouTube via le tunnel');
   console.log('  run -- <cmd...>   exécute <cmd> dans le container VPN');
   console.log('  dryrun  valide la plomberie container sans compte');
   return 0;

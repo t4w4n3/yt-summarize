@@ -220,6 +220,31 @@ describe('mullvad task — scan / dryrun / run (fake podman)', () => {
       log.includes('--cap-add NET_ADMIN') && log.includes('/dev/net/tun'),
       `podman must get NET_ADMIN + tun, got:\n${log}`,
     );
+    // The vpn image ships node but no curl: the in-container probe must
+    // be a node fetch, never a curl call (pre-existing bug: `curl: not found`).
+    assert.ok(log.includes('node') && log.includes('fetch('), `the probe must use node fetch, got:\n${log}`);
+    assert.ok(!log.includes('curl'), `the in-container script must not call curl, got:\n${log}`);
+  });
+
+  it('scan probes each relay with node fetch, never curl (the vpn image has no curl)', () => {
+    const f = makeFixture();
+    fs.writeFileSync(path.join(stateDir(f), 'privkey'), 'PRIV\n', { mode: 0o600 });
+    const run = runTask(f, ['scan']);
+    assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stderr: ${run.stderr}`);
+    const log = podmanLog(f);
+    assert.ok(log.includes('node') && log.includes('fetch('), `scan must probe with node fetch, got:\n${log}`);
+    assert.ok(!log.includes('curl'), `the in-container scan script must not call curl, got:\n${log}`);
+  });
+
+  it('test probes the tunnel with node fetch, never curl or yt-dlp (neither is in the vpn image)', () => {
+    const f = makeFixture();
+    fs.writeFileSync(path.join(stateDir(f), 'wg0.conf'), '[Interface]\n', { mode: 0o600 });
+    const run = runTask(f, ['test']);
+    assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stderr: ${run.stderr}`);
+    const log = podmanLog(f);
+    assert.ok(log.includes('node') && log.includes('fetch('), `test must probe with node fetch, got:\n${log}`);
+    assert.ok(!log.includes('curl'), `the in-container test script must not call curl, got:\n${log}`);
+    assert.ok(!log.includes('yt-dlp'), `the in-container test script must not exec yt-dlp, got:\n${log}`);
   });
 
   it('run forwards the command into the VPN container and propagates its exit code', () => {

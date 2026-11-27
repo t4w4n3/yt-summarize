@@ -27,9 +27,7 @@ fi
 
 echo
 echo "Mullvad VPN (YouTube downloads) — paire de clés WireGuard:"
-# shellcheck source=scripts/mullvad-lib.sh
-. "$ROOT/scripts/mullvad-lib.sh"
-if ! mullvad_provision_interactive; then
+if ! mise run mullvad init; then
   echo "  (configurable plus tard: 'mise run mullvad init' ou MULLVAD_ENABLED=false)"
 fi
 

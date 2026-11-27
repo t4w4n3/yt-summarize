@@ -596,7 +596,7 @@ describe('architecture — layer dependencies (archunit)', () => {
     assert.equal(compose.includes('target: "app"'), true, 'compose app: expected target "app" build');
     assert.equal(compose.includes('target: "worker"'), true, 'compose worker: expected target "worker" build');
     assert.equal(compose.includes('target: "vpn"'), true, 'compose vpn: expected target "vpn" build');
-    const mullvad = fs.readFileSync('.mise/tasks/mullvad.sh', 'utf8');
+    const mullvad = fs.readFileSync('.mise/tasks/mullvad.ts', 'utf8');
     assert.equal(
       mullvad.includes('summarize-yt_vpn'),
       true,

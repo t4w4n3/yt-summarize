@@ -74,6 +74,12 @@ function makeFixture(): Fixture {
   fs.mkdirSync(path.join(artVol, 'sub'), { recursive: true });
   fs.writeFileSync(path.join(artVol, 'a.txt'), 'hello');
   fs.writeFileSync(path.join(artVol, 'sub', 'b.txt'), 'world');
+  // A stray jobs.db at the artifacts root (e.g. re-created by an old restore
+  // copyTree) must never overwrite the snapshot: different row count (3 vs 4).
+  makeJobsDb(path.join(artVol, 'jobs.db'), 3);
+  fs.writeFileSync(path.join(artVol, 'jobs.db-wal'), 'stray wal');
+  // A nested jobs.db is a legitimate artifact, not the snapshot: it stays.
+  fs.writeFileSync(path.join(artVol, 'sub', 'jobs.db'), 'nested artifact');
   fs.mkdirSync(backupDir, { recursive: true });
   const olds: Array<[string, string]> = [
     ['summarize-yt-20200101-000000.tar.gz', '2020-01-01T00:00:00Z'],
@@ -151,6 +157,39 @@ describe('backup task — happy path', () => {
     fs.mkdirSync(extractDir, { recursive: true });
     spawnSync('tar', ['xzf', archive, '-C', extractDir]);
     assert.equal(countJobs(path.join(extractDir, 'jobs.db')), 4, 'the archived snapshot must carry all 4 jobs');
+  });
+
+  it('never lets a stray jobs.db in the artifacts volume overwrite the snapshot', () => {
+    const f = makeFixture();
+    const run = runTask(f);
+    assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stderr: ${run.stderr}`);
+    const archive = /Backed up 4 job\(s\) to (.+) \(\S+\), keeping the last 2 backups\./.exec(run.stdout)?.[1];
+    assert.ok(archive !== undefined, `the report line must name the archive, got: ${run.stdout}`);
+    const listing = tarList(archive);
+    assert.equal(
+      listing.filter((entry) => entry === 'jobs.db').length,
+      1,
+      `the archive must hold exactly one top-level jobs.db (the snapshot), got: ${listing.join(', ')}`,
+    );
+    assert.equal(
+      listing.filter((entry) => entry === './jobs.db' || entry === './jobs.db-wal' || entry === './jobs.db-shm').length,
+      0,
+      `no stray DB file from the artifacts root may be archived, got: ${listing.join(', ')}`,
+    );
+    assert.ok(listing.includes('./sub/jobs.db'), `a nested artifact jobs.db must stay, got: ${listing.join(', ')}`);
+    const extractDir = path.join(f.backupDir, 'extract-stray');
+    fs.mkdirSync(extractDir, { recursive: true });
+    spawnSync('tar', ['xzf', archive, '-C', extractDir]);
+    assert.equal(
+      countJobs(path.join(extractDir, 'jobs.db')),
+      4,
+      'the archived jobs.db must be the 4-row snapshot, not the 3-row stray',
+    );
+    assert.equal(
+      fs.readFileSync(path.join(extractDir, 'sub', 'jobs.db'), 'utf8'),
+      'nested artifact',
+      'the nested artifact must survive the round-trip',
+    );
   });
 
   it('uses ~/.local/backups when BACKUP_DIR is unset', () => {

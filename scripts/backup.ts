@@ -10,6 +10,20 @@ import { DatabaseSync } from 'node:sqlite';
 
 export const DEFAULT_KEEP = 10;
 
+/**
+ * Top-level SQLite files that must never be archived or restored as
+ * artifacts. The backup layout is flat (snapshot `jobs.db` + artifact
+ * tree), so a stray `jobs.db` at the artifacts root — re-created by an
+ * old restore's copyTree — would land at the same archive path as the
+ * snapshot and overwrite it on extraction. Artifacts live under per-job
+ * directories, so these names are only ever strays at the top level; a
+ * nested `sub/jobs.db` is a legitimate artifact and is kept (the
+ * `./` prefix anchors the tar excludes to the top level). Restore
+ * reuses this list so old archives with a duplicate `./jobs.db` extract
+ * the snapshot, not the stray.
+ */
+export const TOP_LEVEL_DB_FILES = ['jobs.db', 'jobs.db-wal', 'jobs.db-shm'] as const;
+
 export interface BackupEnv {
   backupDir: string;
   keep: number;
@@ -132,9 +146,21 @@ export function createDefaultDeps(): BackupDeps {
     },
     snapshotDb,
     createArchive: (archive, tmpDir, artifactsDir) => {
-      const result = spawnSync('tar', ['czf', archive, '-C', tmpDir, 'jobs.db', '-C', artifactsDir, '.'], {
-        stdio: 'inherit',
-      });
+      const result = spawnSync(
+        'tar',
+        [
+          'czf',
+          archive,
+          '-C',
+          tmpDir,
+          'jobs.db',
+          '-C',
+          artifactsDir,
+          ...TOP_LEVEL_DB_FILES.map((n) => `--exclude=./${n}`),
+          '.',
+        ],
+        { stdio: 'inherit' },
+      );
       return result.status ?? 1;
     },
     listBackups: (dir) =>

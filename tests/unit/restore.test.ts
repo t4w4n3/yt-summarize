@@ -141,6 +141,36 @@ describe('restore — wipeDir (real fs, best-effort)', () => {
   });
 });
 
+describe('restore — copyTree (real fs)', () => {
+  it('copies the artifact tree but never a top-level jobs.db snapshot into the artifacts volume', () => {
+    const root = fs.mkdtempSync(join(tmpdir(), 'restore-copy-'));
+    try {
+      const src = join(root, 'src');
+      const dest = join(root, 'dest');
+      fs.mkdirSync(join(src, 'sub'), { recursive: true });
+      fs.writeFileSync(join(src, 'jobs.db'), 'snapshot');
+      fs.writeFileSync(join(src, 'jobs.db-wal'), 'wal');
+      fs.writeFileSync(join(src, 'a.txt'), 'artifact');
+      fs.writeFileSync(join(src, 'sub', 'jobs.db'), 'nested artifact');
+      createDefaultDeps().copyTree(src, dest);
+      assert.equal(fs.readFileSync(join(dest, 'a.txt'), 'utf8'), 'artifact', 'artifacts must be copied');
+      assert.equal(
+        fs.readFileSync(join(dest, 'sub', 'jobs.db'), 'utf8'),
+        'nested artifact',
+        'a nested jobs.db is a legitimate artifact and must be copied',
+      );
+      assert.equal(
+        fs.existsSync(join(dest, 'jobs.db')),
+        false,
+        'the snapshot must not land in the artifacts volume (it would overwrite the next backup snapshot)',
+      );
+      assert.equal(fs.existsSync(join(dest, 'jobs.db-wal')), false, 'a top-level DB sidecar must not be copied either');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('restore — runRestore verdict', () => {
   it('exits 1 when the archive file does not exist', async () => {
     const { deps, err, calls } = stubDeps();

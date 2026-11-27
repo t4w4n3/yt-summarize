@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { countJobs, volumePaths } from './backup.ts';
+import { countJobs, TOP_LEVEL_DB_FILES, volumePaths } from './backup.ts';
 
 export const CONFIRM_PROMPT =
   "This REPLACES the jobs database and every artifact with the backup. Type 'restore' to confirm: ";
@@ -142,7 +142,14 @@ export function createDefaultDeps(): RestoreDeps {
       spawnSync('podman-compose', ['stop'], { stdio: 'ignore' });
     },
     extractArchive: (archive, dest) => {
-      const result = spawnSync('tar', ['xzf', archive, '-C', dest], { stdio: 'inherit' });
+      // Exclude a stray top-level jobs.db from the artifacts part of old
+      // archives: without this, the later ./jobs.db entry overwrites the
+      // snapshot at the same path during extraction (see backup.ts).
+      const result = spawnSync(
+        'tar',
+        ['xzf', archive, '-C', dest, ...TOP_LEVEL_DB_FILES.map((n) => `--exclude=./${n}`)],
+        { stdio: 'inherit' },
+      );
       return result.status ?? 1;
     },
     wipeDir: (dir) => {
@@ -160,7 +167,11 @@ export function createDefaultDeps(): RestoreDeps {
       fs.copyFileSync(src, dest);
     },
     copyTree: (src, dest) => {
+      // The extracted tree holds the snapshot (top-level jobs.db) next to
+      // the artifacts; copying it into the artifacts volume would
+      // re-create the stray that overwrites the next backup's snapshot.
       for (const entry of fs.readdirSync(src)) {
+        if ((TOP_LEVEL_DB_FILES as readonly string[]).includes(entry)) continue;
         fs.cpSync(join(src, entry), join(dest, entry), { recursive: true });
       }
     },

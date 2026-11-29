@@ -1,7 +1,6 @@
 // Shared helper for mise task metrics — imported by TypeScript tasks.
-// Appends one JSONL line to .local/mise-metrics.jsonl (best-effort, silent).
-// The shell tasks keep using scripts/metrics.sh until they are migrated;
-// both writers produce the same format, which scripts/metrics-report.ts reads.
+// Appends one JSONL line to .local/mise-metrics.jsonl (best-effort, silent),
+// in the format scripts/metrics-report.ts reads.
 //
 // Usage in a TS task:
 //   const metrics = startMetrics('task-name', process.argv.slice(2));

@@ -129,7 +129,6 @@ function runTask(
       PATH: `${f.bin}:${process.env.PATH ?? ''}`,
       FAKE_STATE: f.state,
       FAKE_APP: '1',
-      MISE_METRICS: '0',
       METRICS_FILE: path.join(f.state, 'metrics.jsonl'),
       ...options.env,
     },

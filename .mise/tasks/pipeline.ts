@@ -3,7 +3,6 @@
 //USAGE arg "<url>" help="YouTube URL to summarize"
 import fs from 'node:fs';
 import { join } from 'node:path';
-import { startMetrics } from '../../scripts/metrics.ts';
 import { createDefaultDeps, resolveBaseUrl, runPipeline } from '../../scripts/pipeline.ts';
 import { parseDotEnv } from '../../scripts/up.ts';
 
@@ -20,16 +19,11 @@ if (fs.existsSync(dotEnvPath)) {
 }
 
 const url = process.env.usage_url;
-const metrics = startMetrics('pipeline', process.argv.slice(2));
 let exitCode = 0;
-try {
-  if (url === undefined || url === '') {
-    console.error('Usage: mise run pipeline <url>');
-    exitCode = 1;
-  } else {
-    exitCode = await runPipeline(url, resolveBaseUrl(process.env), createDefaultDeps());
-  }
-} finally {
-  metrics.end(exitCode);
+if (url === undefined || url === '') {
+  console.error('Usage: mise run pipeline <url>');
+  exitCode = 1;
+} else {
+  exitCode = await runPipeline(url, resolveBaseUrl(process.env), createDefaultDeps());
 }
 process.exit(exitCode);

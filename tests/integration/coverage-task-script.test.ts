@@ -55,7 +55,6 @@ function runTask(
       ...process.env,
       PATH: `${f.bin}:${process.env.PATH ?? ''}`,
       FAKE_STATE: f.state,
-      MISE_METRICS: '0',
       FAKE_PNPM_EXIT: '0',
       ...extraEnv,
     },

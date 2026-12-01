@@ -2,7 +2,6 @@
 //MISE description="Full gate: doctor + lint + test + security"
 //MISE depends=["doctor", "lint", "test", "security"]
 import { join } from 'node:path';
-import { startMetrics } from '../../scripts/metrics.ts';
 
 // mise runs the depends in parallel (jobs=8, mise.toml [settings]) and caches
 // the leaf tasks by content hash. This aggregator declares only depends and
@@ -14,11 +13,6 @@ import { startMetrics } from '../../scripts/metrics.ts';
 const ROOT = process.env.MISE_PROJECT_ROOT ?? join(import.meta.dirname, '..', '..');
 process.chdir(ROOT);
 
-const metrics = startMetrics('check', process.argv.slice(2));
 const exitCode = 0;
-try {
-  console.log('all checks passed (doctor, lint, test, security)');
-} finally {
-  metrics.end(exitCode);
-}
+console.log('all checks passed (doctor, lint, test, security)');
 process.exit(exitCode);

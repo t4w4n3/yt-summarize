@@ -1,0 +1,39 @@
+---
+# Grafana Tempo (monolithic, local backend) — stores DevEx telemetry
+# traces. Retention is size-driven, not time-driven (ADR 0004): blocks
+# are kept for a year as a backstop, and `mise run obs prune` enforces
+# the 1 GiB cap by deleting the oldest blocks.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+
+storage:
+  trace:
+    backend: "local"
+    wal:
+      path: "/data/tempo/wal"
+    local:
+      path: "/data/tempo/blocks"
+
+# Dev-sized blocks: metrics queries only see cut blocks, not the live
+# WAL, so cut often enough for the dashboard to feel alive.
+ingester:
+  max_block_duration: "2m"
+
+compactor:
+  compaction:
+    block_retention: "8760h"
+
+usage_report:
+  reporting_enabled: false
+...

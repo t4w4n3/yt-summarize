@@ -6,20 +6,14 @@
 import { join } from 'node:path';
 import { splitUsageFiles } from '../../scripts/lint-lib.ts';
 import { createDefaultDeps, runLintMd } from '../../scripts/lint-md.ts';
-import { startMetrics } from '../../scripts/metrics.ts';
 
 const ROOT = process.env.MISE_PROJECT_ROOT ?? join(import.meta.dirname, '..', '..');
 process.chdir(ROOT);
 
-const metrics = startMetrics('lint-md', process.argv.slice(2));
 let exitCode = 0;
-try {
-  exitCode = runLintMd(
-    splitUsageFiles(process.env.usage_files),
-    process.env.usage_changed === 'true',
-    createDefaultDeps(ROOT),
-  );
-} finally {
-  metrics.end(exitCode);
-}
+exitCode = runLintMd(
+  splitUsageFiles(process.env.usage_files),
+  process.env.usage_changed === 'true',
+  createDefaultDeps(ROOT),
+);
 process.exit(exitCode);

@@ -65,7 +65,6 @@ function runTask(
       ...process.env,
       PATH: `${f.bin}:${process.env.PATH ?? ''}`,
       FAKE_STATE: f.state,
-      MISE_METRICS: '0',
       FAKE_LINTJS_EXIT: '0',
       usage_fix: 'false',
       usage_changed: 'false',

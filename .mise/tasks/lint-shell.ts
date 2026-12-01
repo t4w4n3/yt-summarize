@@ -7,7 +7,6 @@
 import { join } from 'node:path';
 import { splitUsageFiles } from '../../scripts/lint-lib.ts';
 import { createDefaultDeps, type LintShellFlags, runLintShell } from '../../scripts/lint-shell.ts';
-import { startMetrics } from '../../scripts/metrics.ts';
 
 const ROOT = process.env.MISE_PROJECT_ROOT ?? join(import.meta.dirname, '..', '..');
 process.chdir(ROOT);
@@ -16,11 +15,6 @@ const flags: LintShellFlags = {
   fix: process.env.usage_fix === 'true',
   changed: process.env.usage_changed === 'true',
 };
-const metrics = startMetrics('lint-shell', process.argv.slice(2));
 let exitCode = 0;
-try {
-  exitCode = runLintShell(flags, splitUsageFiles(process.env.usage_files), createDefaultDeps(ROOT));
-} finally {
-  metrics.end(exitCode);
-}
+exitCode = runLintShell(flags, splitUsageFiles(process.env.usage_files), createDefaultDeps(ROOT));
 process.exit(exitCode);

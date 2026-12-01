@@ -93,7 +93,6 @@ function runTask(
       FAKE_GPG_EXIT: '0',
       FAKE_SECRET_EXIT: '0',
       FAKE_SECRET_INSPECT_EXIT: '0',
-      MISE_METRICS: '0',
       METRICS_FILE: path.join(f.state, 'metrics.jsonl'),
       ...extraEnv,
     },

@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { startMetrics } from '../../scripts/metrics.ts';
 import {
   buildDryrunConf,
   buildScanConf,
@@ -415,7 +414,6 @@ async function run(argv: string[]): Promise<number> {
 }
 
 const argv = process.argv.slice(2);
-const metrics = startMetrics('mullvad', argv);
 let exitCode = 0;
 try {
   exitCode = await run(argv);
@@ -426,7 +424,5 @@ try {
   } else {
     console.error(error instanceof Error ? error.message : String(error));
   }
-} finally {
-  metrics.end(exitCode);
 }
 process.exit(exitCode);

@@ -3,7 +3,6 @@
 //MISE alias="start"
 import fs from 'node:fs';
 import { join } from 'node:path';
-import { startMetrics } from '../../scripts/metrics.ts';
 import { createDefaultDeps, parseDotEnv, resolveStackPort, runUp } from '../../scripts/up.ts';
 
 const ROOT = process.env.MISE_PROJECT_ROOT ?? join(import.meta.dirname, '..', '..');
@@ -19,11 +18,6 @@ if (fs.existsSync(dotEnvPath)) {
   }
 }
 
-const metrics = startMetrics('up', process.argv.slice(2));
 let exitCode = 0;
-try {
-  exitCode = runUp(resolveStackPort(process.env), createDefaultDeps(ROOT));
-} finally {
-  metrics.end(exitCode);
-}
+exitCode = runUp(resolveStackPort(process.env), createDefaultDeps(ROOT));
 process.exit(exitCode);

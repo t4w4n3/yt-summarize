@@ -6,7 +6,6 @@
 //USAGE flag "--fail-fast --ff" help="Stop at the first failing linter"
 import { join } from 'node:path';
 import { createDefaultDeps, type LintFlags, runLint } from '../../scripts/lint.ts';
-import { startMetrics } from '../../scripts/metrics.ts';
 
 // mise runs the depends in parallel and caches each leaf by content hash.
 // A flagged invocation (--fix/--changed/--fail-fast) cannot be forwarded
@@ -22,15 +21,10 @@ const flags: LintFlags = {
   changed: process.env.usage_changed === 'true',
   failFast: process.env.usage_fail_fast === 'true',
 };
-const metrics = startMetrics('lint', process.argv.slice(2));
 let exitCode = 0;
-try {
-  if (!flags.fix && !flags.changed && !flags.failFast) {
-    console.log('all linters passed');
-  } else {
-    exitCode = runLint(flags, createDefaultDeps(ROOT));
-  }
-} finally {
-  metrics.end(exitCode);
+if (!flags.fix && !flags.changed && !flags.failFast) {
+  console.log('all linters passed');
+} else {
+  exitCode = runLint(flags, createDefaultDeps(ROOT));
 }
 process.exit(exitCode);

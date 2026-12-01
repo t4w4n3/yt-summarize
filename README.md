@@ -119,6 +119,8 @@ Everyday commands. Contributor commands (coverage, mutation, lint, security, ful
 | `mise run backup`                      | Snapshot both volumes (SQLite job DB + artifacts) to `~/.local/backups/`                                                 |
 | `mise run restore <file> [--yes]`      | Restore volumes from a backup archive (stops the stack, restores, restarts)                                              |
 | `mise run doctor`                      | Verify tools, Node version, `.env`, and GPG secrets                                                                      |
+| `mise run obs <mode>`                  | DevEx telemetry stack (Collector + Tempo + Grafana): `up`, `down`, `status`, `logs`, `prune` (optional, on demand)       |
+| `mise run metrics [--since <when>]`    | Per-task durations/failures aggregated from DevEx telemetry in Tempo (requires `mise run obs up`)                        |
 
 Aliases: `install` (setup), `start` (up), `stop` (down), `ps` (status), `b` (build), `t` (test), `tl` (test-live), `tc` (test-containers).
 
@@ -224,3 +226,14 @@ mise run test-containers   # needs podman/podman-compose; builds the image on fi
 ```
 
 The stack is brought up with `podman-compose up -d --build`, waited on for health, and torn down with `down -v` — including on failure. Job data lives in `e2e/.tmp/data` (gitignored) for inspection.
+
+### DevEx telemetry (optional)
+
+Mise natively exports an OpenTelemetry trace per `mise run` (dependency tree, cache hits, arguments) to a local Collector → Tempo → Grafana stack (`compose.obs.yaml`, ADR 0004). It is on demand and separate from the prod stack:
+
+```bash
+mise run obs up        # start Collector + Tempo + Grafana, expose Grafana on the tailnet (:8444)
+mise run metrics       # per-task durations and failures from Tempo (table or --json)
+```
+
+Grafana is on `http://127.0.0.1:3000` locally and `https://<host>.ts.net:8444` on your tailnet, behind a login (password generated into `.local/grafana-admin-password`, mounted as the `grafana_admin_password` podman secret). Traces are exported only when the OTel environment reaches the `mise` process: interactive shells with `mise activate`, and `mise x` (which the hk hooks use). A bare non-activated shell exports nothing — spans are simply lost, tasks are never slowed beyond the 1 s export timeout.

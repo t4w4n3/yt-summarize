@@ -76,7 +76,6 @@ function runTask(
       FAKE_IMAGE_EXIT: '0',
       FAKE_PROBE_EXIT: '0',
       FAKE_VPN_RUNNING: '0',
-      MISE_METRICS: '0',
       METRICS_FILE: path.join(f.state, 'metrics.jsonl'),
       ...extraEnv,
     },

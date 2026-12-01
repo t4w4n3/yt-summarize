@@ -1,0 +1,28 @@
+{
+  "title": "DevEx telemetry — mise task runs",
+  "uid": "devex-telemetry",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "DevEx telemetry",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Cascade : quelle tâche a pris du temps ?\n\nOuvrez **Explore** avec la source **Tempo** et lancez `{ span.mise.task.name != \"\" }` : chaque `mise run` apparaît comme une trace, avec ses tâches enfants en cascade (durées, tâches sautées par le cache, codes de sortie).\n\n## Agrégats par tâche\n\n`mise run metrics` (tableau ou `--json`) : appels, durée moyenne, échecs par tâche, depuis Tempo.\n\n## Stack\n\nCollector (OTLP :4318) → Tempo (:3200) → cette page. Démarrage : `mise run obs up`."
+      }
+    }
+  ]
+}

@@ -108,7 +108,6 @@ function runTask(
       HOME: f.home,
       BACKUP_DIR: f.backupDir,
       BACKUP_KEEP: '2',
-      MISE_METRICS: '0',
       METRICS_FILE: path.join(f.backupDir, 'metrics.jsonl'),
       ...extraEnv,
     },

@@ -105,7 +105,6 @@ function runTask(
       STATE_DIR: '',
       MULLVAD_ACCOUNT: '',
       MULLVAD_ADDR: '',
-      MISE_METRICS: '0',
       ...extraEnv,
     },
   });

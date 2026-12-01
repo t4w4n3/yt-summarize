@@ -109,7 +109,6 @@ function runTask(
       PATH: `${f.bin}:${process.env.PATH ?? ''}`,
       MISE_PROJECT_ROOT: f.root,
       FAKE_STATE: f.state,
-      MISE_METRICS: '0',
       FAKE_NODE_EXIT: '0',
       FAKE_PS_EXIT: '0',
       ...extraEnv,

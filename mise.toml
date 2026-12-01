@@ -25,6 +25,13 @@ pkl = "0.33.0"
 # hk s'intègre avec mise : `hk install --mise` wrappe les hooks avec `mise x`
 # pour que la toolchain mise soit disponible même sans `mise activate`.
 HK_MISE = "1"
+# DevEx telemetry (ADR 0004) : mise exporte nativement une trace OTel par
+# `mise run` vers le Collector local (compose.obs.yaml, `mise run obs up`).
+# Export best-effort et borné : collecteur éteint = span perdu, jamais de
+# blocage (timeout 1 s max par invocation mise).
+OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+OTEL_EXPORTER_OTLP_TIMEOUT = "1000"
+OTEL_RESOURCE_ATTRIBUTES = "service.name=mise,deployment.environment=devex"
 
 [hooks]
 # Installe/met à jour les git hooks hk à chaque `mise install`, puis remplace
@@ -33,6 +40,10 @@ HK_MISE = "1"
 postinstall = "hk install --mise && ./.mise/tasks/hooks.sh"
 
 [settings]
+# OpenTelemetry natif de mise (ADR 0004) : une trace par `mise run`,
+# arbre de dépendances compris. Requiert experimental = true.
+experimental = true
+otel.enabled = true
 # mise owns the check graph: leaf tasks declare `sources` (content-hash cache)
 # and aggregators declare `depends`. A leaf that passed skips while its sources
 # are unchanged, so `mise run check` after a local pass skips on pre-push.

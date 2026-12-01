@@ -59,7 +59,6 @@ function baseEnv(f: Fixture, extraEnv: Record<string, string | undefined> = {}):
     PATH: `${f.bin}:${process.env.PATH ?? ''}`,
     MISE_PROJECT_ROOT: f.root,
     FAKE_STATE: f.state,
-    MISE_METRICS: '0',
     FAKE_NODE_EXIT: '0',
     usage_port: '',
     usage_host: '',

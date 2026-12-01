@@ -93,7 +93,6 @@ async function runTask(
       env: {
         ...process.env,
         MISE_PROJECT_ROOT: makeRoot(),
-        MISE_METRICS: '0',
         PORT: String(port),
         usage_url: 'https://youtu.be/dQw4w9WgXcQ',
         ...extraEnv,

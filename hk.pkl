@@ -5,103 +5,46 @@ amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.
 // automatiquement, wrappés avec `mise x` pour que la toolchain mise soit disponible
 // même sans `mise activate`.
 //
-// Parallélisme maximal :
-// - `mise run check` est séquentiel (doctor → lint → test → security, et chaque
-//   sous-groupe séquentiel). Ici on décompose le gate en briques atomiques
-//   indépendantes et on les lance en parallèle via hk.
-// - hk exécute les steps d'un Group en parallèle (pool + file locks) et les
-//   Groups séquentiellement. Un seul Group = tous les steps en concurrence →
-//   temps ≈ max(step) au lieu de Σ(step).
-// - Équivalent fonctionnel à `mise run check` mais beaucoup plus rapide.
-//
-// pre-commit : gate hermétique sans tokens (rapide, bloquant au commit)
-// pre-push   : même gate + tests live qui consomment des tokens OpenRouter
-//            (opt-in, lent/coûteux → déporté au push)
-
-local checkSteps = new Mapping<String, Step> {
-  ["doctor"] {
-    check = "METRICS_CALLER=hk mise run doctor"
-  }
-  ["lint-types"] {
-    check = "METRICS_CALLER=hk mise run lint-types"
-  }
-  ["lint-js"] {
-    check = "METRICS_CALLER=hk mise run lint-js"
-  }
-  ["lint-shell"] {
-    check = "METRICS_CALLER=hk mise run lint-shell"
-  }
-  ["lint-yaml"] {
-    check = "METRICS_CALLER=hk mise run lint-yaml"
-  }
-  ["lint-md"] {
-    check = "METRICS_CALLER=hk mise run lint-md"
-  }
-  ["lint-containerfile"] {
-    check = "METRICS_CALLER=hk mise run lint-containerfile"
-  }
-  ["lint-compose"] {
-    check = "METRICS_CALLER=hk mise run lint-compose"
-  }
-  ["test-unit"] {
-    check = "pnpm run test:unit"
-  }
-  ["test-arch"] {
-    check = "pnpm run test:arch"
-  }
-  ["test-integration"] {
-    check = "pnpm run test:integration"
-  }
-  ["test-e2e"] {
-    check = "pnpm run test:e2e"
-  }
-  ["security-audit"] {
-    check = "pnpm audit --audit-level=low"
-  }
-  ["security-trivy"] {
-    check = "trivy fs --scanners vuln,misconfig,secret --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 --ignore-unfixed --skip-dirs test-results --skip-dirs .stryker-tmp --skip-dirs .local --skip-dirs e2e/.tmp --skip-dirs playwright-report ."
-  }
-  ["security-gitleaks-worktree"] {
-    check = "gitleaks dir --no-banner ."
-  }
-  ["security-gitleaks-history"] {
-    check = "gitleaks git --no-banner ."
-  }
-}
+// Architecture unifiée (mise owns the graph) :
+// - mise gère l'intégralité du graphe de dépendances (depends), le parallélisme
+//   (jobs=8) et le cache incrémental par hash de contenu (task.sources sur les
+//   feuilles, auto-marker outputs sur les succès). `mise run check` et le
+//   pre-push partagent donc exactement le même cache : si `mise run check`
+//   local passe, le `git push` suivant saute les feuilles en millisecondes
+//   (`sources up-to-date, skipping`).
+// - hk est un simple déclencheur : une seule étape `mise run check` par hook,
+//   sans glob ni cache propre. Un glob côté hk empêcherait mise d'évaluer son
+//   graphe complet (un fichier modifié non couvert serait ignoré).
+// - pre-commit : même gate hermétique que pre-push (lecture seule, bloque le
+//   commit) ;
+//   pre-push : même gate (bloque le push) ; `hk check` : même gate manuel ;
+//   `hk fix` : `mise run lint --fix` (a seul sens « fix » du gate).
 
 hooks {
   ["pre-commit"] {
     // lecture seule → pas de fix/stash ; on veut bloquer le commit si échec
     stash = "none"
     steps {
-      ["check"] = new Group {
-        steps {
-          ...checkSteps
-        }
+      ["mise-check"] {
+        check = "mise run check"
       }
     }
   }
   ["pre-push"] {
-    // même gate + live tests token-consommants
+    // même gate que le pre-commit, sans glob pour laisser mise évaluer tout
+    // son graphe (sources + depends) et réutiliser le cache local.
     stash = "none"
     steps {
-      ["check-live"] = new Group {
-        steps {
-          ...checkSteps
-          ["test-live"] {
-            check = "METRICS_CALLER=hk mise run test-live"
-          }
-        }
+      ["mise-check"] {
+        check = "mise run check"
       }
     }
   }
-  // Commandes manuelles `hk check` / `hk fix` (même gate sans live)
+  // Commande manuelle `hk check` (même gate sans live)
   ["check"] {
     steps {
-      ["check"] = new Group {
-        steps {
-          ...checkSteps
-        }
+      ["mise-check"] {
+        check = "mise run check"
       }
     }
   }
@@ -109,10 +52,8 @@ hooks {
     fix = true
     stash = "git"
     steps {
-      ["check"] = new Group {
-        steps {
-          ...checkSteps
-        }
+      ["mise-lint-fix"] {
+        check = "mise run lint --fix"
       }
     }
   }

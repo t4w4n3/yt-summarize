@@ -8,16 +8,16 @@ amends "package://github.com/jdx/hk/releases/download/v2.11.1/hk@2.11.1#/Config.
 // Architecture unifiée (mise owns the graph) :
 // - mise gère l'intégralité du graphe de dépendances (depends), le parallélisme
 //   (jobs=8) et le cache incrémental par hash de contenu (task.sources sur les
-//   feuilles, auto-marker outputs sur les succès). `mise run check` et le
-//   pre-push partagent donc exactement le même cache : si `mise run check`
-//   local passe, le `git push` suivant saute les feuilles en millisecondes
-//   (`sources up-to-date, skipping`).
+//   feuilles, auto-marker outputs sur les succès).
 // - hk est un simple déclencheur : une seule étape `mise run check` par hook,
 //   sans glob ni cache propre. Un glob côté hk empêcherait mise d'évaluer son
 //   graphe complet (un fichier modifié non couvert serait ignoré).
-// - pre-commit : même gate hermétique que pre-push (lecture seule, bloque le
-//   commit) ;
-//   pre-push : même gate (bloque le push) ; `hk check` : même gate manuel ;
+// - pre-commit : gate incrémental `mise run check` (lecture seule, bloque le
+//   commit) : les feuilles déjà passées sont skippées ;
+//   pre-push : gate complet `mise run --force check` (bloque le push) : --force
+//   bypass le cache au cas où une feuille validée localement aurait changé
+//   d'état hors fichiers (ex. avis de sécurité, état hôte) ;
+//   `hk check` : même gate incrémental manuel ;
 //   `hk fix` : `mise run lint --fix` (a seul sens « fix » du gate).
 
 hooks {
@@ -31,12 +31,12 @@ hooks {
     }
   }
   ["pre-push"] {
-    // même gate que le pre-commit, sans glob pour laisser mise évaluer tout
-    // son graphe (sources + depends) et réutiliser le cache local.
+    // gate complet sans cache (au cas où) : --force relaie aussi les dépendances
+    // et relance chaque feuille même si ses sources sont inchangées.
     stash = "none"
     steps {
       ["mise-check"] {
-        check = "mise run check"
+        check = "mise run --force check"
       }
     }
   }

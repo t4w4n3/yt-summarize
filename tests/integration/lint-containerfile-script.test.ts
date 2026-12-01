@@ -93,7 +93,7 @@ describe('lint-containerfile task', () => {
     assert.ok(run.stdout.includes('containerfile lint OK (1 file(s))'), `got: ${run.stdout}`);
     const log = readState(f, 'hadolint.log');
     assert.ok(log.includes('image/Dockerfile'), `hadolint must receive the Dockerfile, got: ${log}`);
-    assert.ok(!log.includes('README.md'), 'non-container files must not be linted, got: ' + log);
+    assert.ok(!log.includes('README.md'), `non-container files must not be linted, got: ${log}`);
   });
 
   it('is a no-op when no Containerfiles are found', () => {

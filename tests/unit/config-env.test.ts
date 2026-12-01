@@ -341,7 +341,7 @@ describe('shared/config — bind host (HOST)', () => {
     assert.equal(
       loadConfig({}).host,
       '127.0.0.1',
-      'no HOST set must bind loopback, got ' + String(loadConfig({}).host),
+      `no HOST set must bind loopback, got ${String(loadConfig({}).host)}`,
     );
   });
 

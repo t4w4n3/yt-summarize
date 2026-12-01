@@ -96,8 +96,8 @@ describe('lint-compose task', () => {
     const log = readState(f, 'compose.log');
     assert.ok(log.includes(`-f ${path.join(f.root, 'compose.yaml')} config`), `got: ${log}`);
     assert.ok(log.includes(`-f ${path.join(f.root, 'e2e', 'compose.e2e.yaml')} config`), `got: ${log}`);
-    assert.ok(log.includes('--in-pod 1'), 'podman-compose must run in-pod, got: ' + log);
-    assert.ok(!log.includes('plain.yaml'), 'non-compose YAML must not be validated, got: ' + log);
+    assert.ok(log.includes('--in-pod 1'), `podman-compose must run in-pod, got: ${log}`);
+    assert.ok(!log.includes('plain.yaml'), `non-compose YAML must not be validated, got: ${log}`);
   });
 
   it('keeps an explicit absolute path absolute (no double root)', () => {
@@ -107,7 +107,7 @@ describe('lint-compose task', () => {
     assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stderr: ${run.stderr}`);
     const log = readState(f, 'compose.log');
     assert.ok(log.includes(`-f ${abs} config`), `the absolute path must pass through unchanged, got: ${log}`);
-    assert.ok(!log.includes(`${f.root}${abs}`), 'the root must not be prepended to an absolute path, got: ' + log);
+    assert.ok(!log.includes(`${f.root}${abs}`), `the root must not be prepended to an absolute path, got: ${log}`);
   });
 
   it('is a no-op when no compose files are found', () => {

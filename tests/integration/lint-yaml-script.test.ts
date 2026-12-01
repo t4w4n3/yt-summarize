@@ -92,7 +92,7 @@ describe('lint-yaml task', () => {
     assert.ok(run.stdout.includes('yaml lint OK (1 file(s))'), `got: ${run.stdout}`);
     const log = readState(f, 'yamllint.log');
     assert.ok(log.includes('-s a.yaml'), `yamllint must run strict over a.yaml, got: ${log}`);
-    assert.ok(!log.includes('compose.yaml'), 'compose files belong to lint-compose, got: ' + log);
+    assert.ok(!log.includes('compose.yaml'), `compose files belong to lint-compose, got: ${log}`);
   });
 
   it('is a no-op when no YAML files are found', () => {

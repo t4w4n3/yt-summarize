@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="Lint/format JS, TS and JSON with Biome (recommended rules + assist, error-on-warnings)"
+//MISE sources=["mise.toml", "biome.json", "package.json", "tsconfig.json", "src/**/*.js", "src/**/*.ts", "src/**/*.tsx", "src/**/*.json", "tests/**/*.js", "tests/**/*.ts", "tests/**/*.tsx", "tests/**/*.json", "scripts/**/*.js", "scripts/**/*.ts", "scripts/**/*.json", "e2e/**/*.js", "e2e/**/*.ts", "e2e/**/*.json", ".mise/tasks/**/*.ts", "scripts/lint-lib.ts", "scripts/lint-js.ts"]
 //USAGE flag "--fix" help="Apply safe fixes and formatting"
 //USAGE flag "--changed" help="Only lint uncommitted files (staged + unstaged + untracked)"
 //USAGE arg "[files]" var=#true help="Files or directories (default: whole repo)"

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="markdownlint on all Markdown files (config: .markdownlint.yaml)"
+//MISE sources=["mise.toml", ".markdownlint.yaml", "package.json", "**/*.md", "!node_modules/**", "!test-results/**", "!.local/**", "!**/prompts/**", "scripts/lint-md.ts", "scripts/lint-lib.ts"]
 //USAGE flag "--changed" help="Only lint uncommitted files (staged + unstaged + untracked)"
 //USAGE arg "[files]" var=#true help="Markdown files (default: every *.md tracked by git)"
 import { join } from 'node:path';

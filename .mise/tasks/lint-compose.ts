@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="Validate compose files render with podman-compose (config must succeed)"
+//MISE sources=["mise.toml", ".env", "**/*compose*.yml", "**/*compose*.yaml", "!node_modules/**", "!test-results/**", "!.local/**", "scripts/lint-compose.ts", "scripts/lint-lib.ts"]
 //USAGE flag "--changed" help="Only lint uncommitted files (staged + unstaged + untracked)"
 //USAGE arg "[files]" var=#true help="Compose YAML files (default: every *compose*.y*ml tracked by git)"
 import { join } from 'node:path';

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="Typecheck all TypeScript with tsc --noEmit (strict, erasable-syntax-only)"
+//MISE sources=["mise.toml", "package.json", "pnpm-lock.yaml", "tsconfig.json", "src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts", ".mise/tasks/**/*.ts"]
 //USAGE arg "[files]" var=#true help="Accepted for symmetry with the other lint tasks; typechecking is always whole-project"
 import { join } from 'node:path';
 import { createDefaultDeps, runLintTypes } from '../../scripts/lint-types.ts';

@@ -31,3 +31,16 @@ HK_MISE = "1"
 # les shims pre-commit/pre-push par la version qui garde la sortie de l'agent
 # dans deux fichiers temporaires (scripts/hk-hook.sh).
 postinstall = "hk install --mise && ./.mise/tasks/hooks.sh"
+
+[settings]
+# mise owns the check graph: leaf tasks declare `sources` (content-hash cache)
+# and aggregators declare `depends`. A leaf that passed skips while its sources
+# are unchanged, so `mise run check` after a local pass skips on pre-push.
+# jobs = 8: leaf checks run in parallel (adapt to CPU cores).
+jobs = 8
+# BLAKE3 content hash instead of mtime: git checkout/stash/rebase rewrites
+# timestamps without changing content, which would otherwise fake-stale every
+# task after each Git operation. First run after enabling always runs.
+task.source_freshness_hash_contents = true
+# Prefix every line with the task name so parallel output stays attributable.
+task.output = "prefix"

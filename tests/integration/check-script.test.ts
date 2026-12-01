@@ -1,8 +1,16 @@
 /**
  * Integration tests for the check mise task (.mise/tasks/check.ts).
  *
- * Drives the real task via the real node binary with a fake mise binary.
- * The real gate stays manual (`mise run check`).
+ * Under the unified architecture mise owns the gate graph: check declares
+ * only `depends=["doctor", "lint", "test", "security"]` (never `sources`),
+ * mise runs those in parallel (jobs=8) and caches each leaf by content hash.
+ * The task binary itself is the success summary — failure propagation and
+ * "see every failure" reporting belong to the mise scheduler
+ * (`mise run -c check`), not to a sequential spawner.
+ *
+ * Drives the real task via the real node binary with a fake mise binary
+ * (to prove the aggregator never spawns subtasks itself). The real gate
+ * stays manual (`mise run check`).
  *
  * Category: integration — real subprocess (node task), faked mise.
  */
@@ -34,13 +42,7 @@ function makeFixture(): { bin: string; state: string } {
   fs.mkdirSync(state, { recursive: true });
   fs.writeFileSync(
     path.join(bin, 'mise'),
-    [
-      '#!/bin/sh',
-      'echo "mise $@" >> "$FAKE_STATE/calls.log"',
-      'if [ "$2" = "test" ]; then exit $FAKE_TEST_EXIT; fi',
-      'exit 0',
-      '',
-    ].join('\n'),
+    ['#!/bin/sh', 'echo "mise $@" >> "$FAKE_STATE/calls.log"', 'exit 0', ''].join('\n'),
     { mode: 0o755 },
   );
   return { bin, state };
@@ -59,33 +61,31 @@ function runTask(
       PATH: `${f.bin}:${process.env.PATH ?? ''}`,
       FAKE_STATE: f.state,
       MISE_METRICS: '0',
-      FAKE_TEST_EXIT: '0',
       ...extraEnv,
     },
   });
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
+function readTaskSource(): string {
+  return fs.readFileSync(path.join(ROOT, '.mise', 'tasks', 'check.ts'), 'utf8');
+}
+
 describe('check task', () => {
-  it('runs doctor, lint, test and security in order and passes', () => {
+  it('declares doctor, lint, test and security in depends order, never sources', () => {
+    const source = readTaskSource();
+    assert.ok(
+      source.includes('depends=["doctor", "lint", "test", "security"]'),
+      `expected the depends aggregator declaration, got:\n${source}`,
+    );
+    assert.ok(!source.includes('sources='), 'an aggregator must never declare sources');
+  });
+
+  it('delegates to mise and passes without spawning subtasks', () => {
     const f = makeFixture();
     const run = runTask(f);
     assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stdout: ${run.stdout}; stderr: ${run.stderr}`);
     assert.ok(run.stdout.includes('all checks passed (doctor, lint, test, security)'), `got: ${run.stdout}`);
-    assert.equal(
-      fs.readFileSync(path.join(f.state, 'calls.log'), 'utf8'),
-      'mise run doctor\nmise run lint\nmise run test\nmise run security\n',
-    );
-  });
-
-  it('keeps running after a failure and exits 1', () => {
-    const f = makeFixture();
-    const run = runTask(f, { FAKE_TEST_EXIT: '1' });
-    assert.equal(run.status, 1, `a failing step must exit 1, got ${run.status}`);
-    assert.ok(run.stderr.includes('check FAILED (see output above)'), `got: ${run.stderr}`);
-    assert.ok(
-      fs.readFileSync(path.join(f.state, 'calls.log'), 'utf8').includes('mise run security'),
-      'security must still run',
-    );
+    assert.ok(!fs.existsSync(path.join(f.state, 'calls.log')), 'the aggregator must not spawn subtasks itself');
   });
 });

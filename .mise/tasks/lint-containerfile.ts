@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="hadolint on Containerfiles/Dockerfiles (failure-threshold: style)"
+//MISE sources=["mise.toml", ".hadolint.yaml", "**/Containerfile*", "**/Dockerfile*", "!node_modules/**", "!test-results/**", "!.local/**", "scripts/lint-containerfile.ts", "scripts/lint-lib.ts"]
 //USAGE flag "--changed" help="Only lint uncommitted files (staged + unstaged + untracked)"
 //USAGE arg "[files]" var=#true help="Containerfile/Dockerfile paths (default: all tracked)"
 import { join } from 'node:path';

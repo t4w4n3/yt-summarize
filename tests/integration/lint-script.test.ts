@@ -1,6 +1,13 @@
 /**
  * Integration tests for the lint mise task (.mise/tasks/lint.ts).
  *
+ * Under the unified architecture mise owns the lint graph: lint declares
+ * only `depends=[...seven linters...]` (never `sources`), mise runs those
+ * in parallel (jobs=8) and caches each leaf by content hash. A flagged
+ * invocation (--fix/--changed/--fail-fast) cannot be forwarded through
+ * depends, so the task body falls back to the sequential spawner for
+ * flagged runs (which is also what --fail-fast means).
+ *
  * Drives the real task via the real node binary with a fake mise binary.
  * The real linters stay manual (`mise run lint`).
  *
@@ -70,15 +77,21 @@ function runTask(
 }
 
 describe('lint task', () => {
-  it('runs all seven linters in order and passes', () => {
+  it('delegates the seven linters to mise via depends and passes without spawning', () => {
+    const source = fs.readFileSync(path.join(ROOT, '.mise', 'tasks', 'lint.ts'), 'utf8');
+    assert.ok(
+      source.includes(
+        'depends=["lint-types", "lint-js", "lint-shell", "lint-yaml", "lint-md", "lint-containerfile", "lint-compose"]',
+      ),
+      `expected the depends aggregator declaration, got:\n${source}`,
+    );
+    assert.ok(!source.includes('sources='), 'an aggregator must never declare sources');
+
     const f = makeFixture();
     const run = runTask(f);
     assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stdout: ${run.stdout}; stderr: ${run.stderr}`);
     assert.ok(run.stdout.includes('all linters passed'), `got: ${run.stdout}`);
-    assert.equal(
-      fs.readFileSync(path.join(f.state, 'calls.log'), 'utf8'),
-      'mise run lint-types\nmise run lint-js\nmise run lint-shell\nmise run lint-yaml\nmise run lint-md\nmise run lint-containerfile\nmise run lint-compose\n',
-    );
+    assert.ok(!fs.existsSync(path.join(f.state, 'calls.log')), 'a flagless run must not spawn linters itself');
   });
 
   it('forwards --fix --changed to every linter', () => {
@@ -89,9 +102,9 @@ describe('lint task', () => {
     assert.ok(calls.includes('mise run lint-js --fix --changed'), `args must be forwarded, got: ${calls}`);
   });
 
-  it('keeps running after a failure, then stops early with --fail-fast', () => {
+  it('forwards failures while running flagged linters, then stops early with --fail-fast', () => {
     const f = makeFixture();
-    const run = runTask(f, { FAKE_LINTJS_EXIT: '1' });
+    const run = runTask(f, { FAKE_LINTJS_EXIT: '1', usage_fix: 'true' });
     assert.equal(run.status, 1, `a failing linter must exit 1, got ${run.status}`);
     assert.ok(
       fs.readFileSync(path.join(f.state, 'calls.log'), 'utf8').includes('mise run lint-compose'),
@@ -99,9 +112,14 @@ describe('lint task', () => {
     );
 
     const f2 = makeFixture();
-    const run2 = runTask(f2, { FAKE_LINTJS_EXIT: '1', usage_fail_fast: 'true' });
+    const run2 = runTask(f2, { FAKE_LINTJS_EXIT: '1', usage_fix: 'true', usage_fail_fast: 'true' });
     assert.equal(run2.status, 1, `a failing linter must exit 1, got ${run2.status}`);
     assert.ok(run2.stderr.includes("fail-fast: stopping after 'lint-js' failed"), `got: ${run2.stderr}`);
-    assert.equal(fs.readFileSync(path.join(f2.state, 'calls.log'), 'utf8'), 'mise run lint-types\nmise run lint-js\n');
+    const calls2 = fs.readFileSync(path.join(f2.state, 'calls.log'), 'utf8');
+    assert.ok(
+      calls2.startsWith('mise run lint-types --fix\nmise run lint-js --fix\n'),
+      `fail-fast must stop after lint-js, got:\n${calls2}`,
+    );
+    assert.ok(!calls2.includes('lint-compose'), 'no linter may run after the failure');
   });
 });

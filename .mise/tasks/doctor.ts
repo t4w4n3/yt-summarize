@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="Check prerequisites: tools, Node version, .env, GPG secrets"
+//MISE sources=["mise.toml", "package.json", "pnpm-lock.yaml", ".env", "scripts/doctor.ts"]
 import { join } from 'node:path';
 import { createDefaultDeps, runDoctor } from '../../scripts/doctor.ts';
 import { startMetrics } from '../../scripts/metrics.ts';

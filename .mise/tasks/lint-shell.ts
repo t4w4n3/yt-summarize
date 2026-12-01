@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 //MISE description="shellcheck (severity=style, all optional checks) + shfmt formatting check on shell scripts"
+//MISE sources=["mise.toml", "**/*.sh", "!node_modules/**", "!test-results/**", "!.local/**", "!e2e/.tmp/**", "scripts/lint-shell.ts", "scripts/lint-lib.ts"]
 //USAGE flag "--fix" help="Rewrite scripts with shfmt (shellcheck findings are not auto-fixable)"
 //USAGE flag "--changed" help="Only lint uncommitted files (staged + unstaged + untracked)"
 //USAGE arg "[files]" var=#true help="Shell scripts (default: every tracked *.sh)"

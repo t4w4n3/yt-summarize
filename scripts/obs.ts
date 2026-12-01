@@ -1,4 +1,4 @@
-// DevEx telemetry stack (Collector + Tempo + Grafana) — orchestration.
+// DevEx telemetry stack (Collector + Tempo + Prometheus + Grafana) — orchestration.
 //
 // The obs stack lives in compose.obs.yaml, separate from the prod stack
 // (compose.yaml: app + worker + vpn), and runs on demand via

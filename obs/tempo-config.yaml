@@ -36,4 +36,36 @@ compactor:
 
 usage_report:
   reporting_enabled: false
+
+# Span metrics for trends over time (ADR 0005): the span-metrics
+# processor turns each span into Prometheus series, remote-written
+# to Prometheus. Without remote_write the generated metrics are
+# stored in the WAL only and Grafana panels stay empty.
+# Buckets are in seconds, adapted to mise task durations
+# (a few seconds to ~150 s), not the web defaults (ms).
+# Dimensions are whitelisted: exit code (failures), skipped
+# (cache hits, excluded in panels like `mise run metrics`) and
+# task name (present only on task spans, so panels can keep
+# only task spans via `mise_task_name=~".+"`).
+overrides:
+  metrics_generator_processors: ["span-metrics"]
+
+metrics_generator:
+  storage:
+    path: "/data/tempo/generator/wal"
+    remote_write:
+      - url: "http://prometheus:9090/api/v1/write"
+  processor:
+    span_metrics:
+      histogram_buckets: [1, 2, 5, 10, 30, 60, 120, 300]
+      intrinsic_dimensions:
+        service: true
+        span_name: true
+        span_kind: false
+        status_code: false
+        status_message: false
+      dimensions:
+        - "process.exit.code"
+        - "mise.task.skipped"
+        - "mise.task.name"
 ...

@@ -1,5 +1,5 @@
-# DevEx telemetry stack (ADR 0004) — OpenTelemetry Collector + Tempo +
-# Grafana, on demand via `mise run obs up`. Separate from the prod stack
+# DevEx telemetry stack (ADR 0004, ADR 0005) — OpenTelemetry Collector +
+# Tempo + Prometheus + Grafana, on demand via `mise run obs up`. Separate from the prod stack
 # (compose.yaml: app + worker + vpn); nothing here is part of the
 # application runtime. All ports are loopback-only; Grafana is exposed
 # on the tailnet via `tailscale serve --https=8444` (see scripts/obs.ts).
@@ -51,6 +51,42 @@ services:
     volumes:
       - "tempo-data:/data/tempo"
       - "./obs/tempo-config.yaml:/etc/tempo/tempo.yaml:ro"
+    # Tempo remote-writes span metrics to Prometheus (ADR 0005):
+    # start Prometheus first so the remote_write target exists.
+    depends_on:
+      - "prometheus"
+    restart: "unless-stopped"
+    healthcheck:
+      disable: true
+
+  prometheus:
+    image: "prom/prometheus:v3.5.0"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yaml"
+      - "--storage.tsdb.path=/prometheus"
+      # Size-driven retention (1 GB), like Tempo's 1 GiB cap
+      # (ADR 0005). Prometheus enforces it itself, so `obs prune`
+      # stays Tempo-only and never deletes TSDB files.
+      - "--storage.tsdb.retention.size=1GB"
+      - "--web.listen-address=0.0.0.0:9090"
+      # Tempo remote-writes span metrics here; Prometheus 3
+      # disables the remote-write receiver by default (404).
+      - "--web.enable-remote-write-receiver"
+    cap_drop:
+      - "ALL"
+    security_opt:
+      - "no-new-privileges:true"
+    read_only: true
+    pids_limit: 64
+    mem_limit: "512m"
+    cpus: 0.5
+    tmpfs:
+      - "/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - "prometheus-data:/prometheus"
+      - "./obs/prometheus-config.yaml:/etc/prometheus/prometheus.yaml:ro"
     restart: "unless-stopped"
     healthcheck:
       disable: true
@@ -92,6 +128,7 @@ services:
 volumes:
   tempo-data:
   grafana-data:
+  prometheus-data:
 
 secrets:
   grafana_admin_password:

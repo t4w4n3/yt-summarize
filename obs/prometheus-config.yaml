@@ -1,0 +1,10 @@
+---
+# Prometheus for DevEx telemetry trends (ADR 0005). Tempo's
+# metrics-generator remote-writes span metrics directly here;
+# there is nothing to scrape, so no scrape_configs. Retention
+# is size-driven (1 GB, like Tempo's 1 GiB cap) and enforced
+# by Prometheus itself via --storage.tsdb.retention.size.
+global:
+  scrape_interval: "15s"
+  evaluation_interval: "15s"
+...

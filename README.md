@@ -98,29 +98,29 @@ mise run worker        # run the worker locally (paid stages need the stack secr
 
 Everyday commands. Contributor commands (coverage, mutation, lint, security, full gate) are referenced in [AGENTS.md](AGENTS.md); `mise tasks` is authoritative.
 
-| Command                                | What it does                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `mise run setup`                       | One-time setup: `.env` from `.env.example`, pnpm deps, Playwright browser, Mullvad keypair                               |
-| `mise run up`                          | Build + start the stack (`podman-compose up -d --build`)                                                                 |
-| `mise run build`                       | Build the container image only                                                                                           |
-| `mise run status`                      | Show container status (`podman-compose ps`)                                                                              |
-| `mise run logs [service]`              | Follow logs (default: `app worker`)                                                                                      |
-| `mise run down`                        | Stop the stack (keeps the jobs DB and artifacts)                                                                         |
-| `mise run clean [--yes]`               | Stop and delete all data (`down -v`); prompts unless `--yes`                                                             |
-| `mise run restart [service]`           | Restart a service (default: `worker`)                                                                                    |
-| `mise run test`                        | Full hermetic gate: typecheck + unit + arch + integration + e2e (no tokens; live excluded)                               |
-| `mise run test-ui`                     | UI specs only (mocked API)                                                                                               |
-| `mise run test-stack`                  | API + fake-worker specs only                                                                                             |
-| `mise run test-containers`             | Container smoke e2e: real image + fake worker via podman-compose (slow; needs podman)                                    |
-| `mise run pipeline <url>`              | Submit a YouTube URL to the running stack and poll until done                                                            |
-| `mise run app [-p PORT] [--host ADDR]` | Run the web app locally (no container) for UI/API iteration (loopback by default)                                        |
-| `mise run worker`                      | Run the worker locally (no container; paid stages need the stack)                                                        |
-| `mise run mullvad <mode>`              | Mullvad operations: relay rotation (`scan`), config provisioning (`init`), tunnel debug (`run`/`test`/`dryrun`/`status`) |
-| `mise run backup`                      | Snapshot both volumes (SQLite job DB + artifacts) to `~/.local/backups/`                                                 |
-| `mise run restore <file> [--yes]`      | Restore volumes from a backup archive (stops the stack, restores, restarts)                                              |
-| `mise run doctor`                      | Verify tools, Node version, `.env`, and GPG secrets                                                                      |
-| `mise run obs <mode>`                  | DevEx telemetry stack (Collector + Tempo + Grafana): `up`, `down`, `status`, `logs`, `prune` (optional, on demand)       |
-| `mise run metrics [--since <when>]`    | Per-task durations/failures aggregated from DevEx telemetry in Tempo (requires `mise run obs up`)                        |
+| Command                                | What it does                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run setup`                       | One-time setup: `.env` from `.env.example`, pnpm deps, Playwright browser, Mullvad keypair                                      |
+| `mise run up`                          | Build + start the stack (`podman-compose up -d --build`)                                                                        |
+| `mise run build`                       | Build the container image only                                                                                                  |
+| `mise run status`                      | Show container status (`podman-compose ps`)                                                                                     |
+| `mise run logs [service]`              | Follow logs (default: `app worker`)                                                                                             |
+| `mise run down`                        | Stop the stack (keeps the jobs DB and artifacts)                                                                                |
+| `mise run clean [--yes]`               | Stop and delete all data (`down -v`); prompts unless `--yes`                                                                    |
+| `mise run restart [service]`           | Restart a service (default: `worker`)                                                                                           |
+| `mise run test`                        | Full hermetic gate: typecheck + unit + arch + integration + e2e (no tokens; live excluded)                                      |
+| `mise run test-ui`                     | UI specs only (mocked API)                                                                                                      |
+| `mise run test-stack`                  | API + fake-worker specs only                                                                                                    |
+| `mise run test-containers`             | Container smoke e2e: real image + fake worker via podman-compose (slow; needs podman)                                           |
+| `mise run pipeline <url>`              | Submit a YouTube URL to the running stack and poll until done                                                                   |
+| `mise run app [-p PORT] [--host ADDR]` | Run the web app locally (no container) for UI/API iteration (loopback by default)                                               |
+| `mise run worker`                      | Run the worker locally (no container; paid stages need the stack)                                                               |
+| `mise run mullvad <mode>`              | Mullvad operations: relay rotation (`scan`), config provisioning (`init`), tunnel debug (`run`/`test`/`dryrun`/`status`)        |
+| `mise run backup`                      | Snapshot both volumes (SQLite job DB + artifacts) to `~/.local/backups/`                                                        |
+| `mise run restore <file> [--yes]`      | Restore volumes from a backup archive (stops the stack, restores, restarts)                                                     |
+| `mise run doctor`                      | Verify tools, Node version, `.env`, and GPG secrets                                                                             |
+| `mise run obs <mode>`                  | DevEx telemetry stack (Collector + Tempo + Prometheus + Grafana): `up`, `down`, `status`, `logs`, `prune` (optional, on demand) |
+| `mise run metrics [--since <when>]`    | Per-task durations/failures aggregated from DevEx telemetry in Tempo (requires `mise run obs up`)                               |
 
 Aliases: `install` (setup), `start` (up), `stop` (down), `ps` (status), `b` (build), `t` (test), `tl` (test-live), `tc` (test-containers).
 
@@ -229,10 +229,10 @@ The stack is brought up with `podman-compose up -d --build`, waited on for healt
 
 ### DevEx telemetry (optional)
 
-Mise natively exports an OpenTelemetry trace per `mise run` (dependency tree, cache hits, arguments) to a local Collector → Tempo → Grafana stack (`compose.obs.yaml`, ADR 0004). It is on demand and separate from the prod stack:
+Mise natively exports an OpenTelemetry trace per `mise run` (dependency tree, cache hits, arguments) to a local Collector → Tempo → Prometheus → Grafana stack (`compose.obs.yaml`, ADR 0004 + ADR 0005). Tempo's metrics-generator remote-writes span metrics to Prometheus, so Grafana shows trends over time (p95 duration, cumulative calls and failures per task) in addition to the trace waterfall. It is on demand and separate from the prod stack:
 
 ```bash
-mise run obs up        # start Collector + Tempo + Grafana, expose Grafana on the tailnet (:8444)
+mise run obs up        # start Collector + Tempo + Prometheus + Grafana, expose Grafana on the tailnet (:8444)
 mise run metrics       # per-task durations and failures from Tempo (table or --json)
 ```
 

@@ -2,11 +2,43 @@
   "title": "DevEx telemetry — mise task runs",
   "uid": "devex-telemetry",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-6h",
     "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "allValue": null,
+        "current": {
+          "selected": false,
+          "text": ["All"],
+          "value": ["$__all"]
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(traces_spanmetrics_calls_total, span_name)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Tâche",
+        "multi": true,
+        "name": "task",
+        "options": [],
+        "query": {
+          "query": "label_values(traces_spanmetrics_calls_total, span_name)",
+          "refId": "A"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
   },
   "panels": [
     {
@@ -21,8 +53,179 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Cascade : quelle tâche a pris du temps ?\n\nOuvrez **Explore** avec la source **Tempo** et lancez `{ span.mise.task.name != \"\" }` : chaque `mise run` apparaît comme une trace, avec ses tâches enfants en cascade (durées, tâches sautées par le cache, codes de sortie).\n\n## Agrégats par tâche\n\n`mise run metrics` (tableau ou `--json`) : appels, durée moyenne, échecs par tâche, depuis Tempo.\n\n## Stack\n\nCollector (OTLP :4318) → Tempo (:3200) → cette page. Démarrage : `mise run obs up`."
+        "content": "## Cascade : quelle tâche a pris du temps ?\n\nOuvrez **Explore** avec la source **Tempo** et lancez `{ span.mise.task.name != \"\" }` : chaque `mise run` apparaît comme une trace, avec ses tâches enfants en cascade (durées, tâches sautées par le cache, codes de sortie).\n\n## Tendances : p95, appels et échecs par tâche\n\nCi-dessous, les panneaux **Prometheus** (source `Prometheus`) : p95 de la durée, appels et échecs cumulés par tâche depuis le démarrage du générateur Tempo (les compteurs sont remis à zéro à chaque redémarrage de Tempo). Filtrez avec le sélecteur **Tâche** en haut du tableau. Les runs sautés par le cache (`mise.task.skipped`) sont exclus, comme dans `mise run metrics`. Le cumul brut est utilisé plutôt qu'une fenêtre `rate[24h]` : avec quelques runs par jour, la fenêtre donne NaN pour les tâches à un seul run et sous-compte le premier run.\n\n## Agrégats par tâche\n\n`mise run metrics` (tableau ou `--json`) : appels, durée moyenne, échecs par tâche, depuis Tempo.\n\n## Stack\n\nCollector (OTLP :4318) → Tempo (:3200) → Prometheus (:9090, métriques générées par Tempo) → cette page. Démarrage : `mise run obs up`."
       }
+    },
+    {
+      "id": 2,
+      "title": "p95 durée par tâche (cumulé)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "none",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "isVisible": true,
+          "sortBy": "Last (desc)",
+          "calcs": ["last", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, span_name) (traces_spanmetrics_latency_bucket{mise_task_name=~\".+\",mise_task_skipped!=\"true\",span_name=~\"$task\"}))",
+          "legendFormat": "{{span_name}}",
+          "interval": "",
+          "hide": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Appels cumulés par tâche",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "none",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "isVisible": true,
+          "sortBy": "Last (desc)",
+          "calcs": ["last", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (span_name) (traces_spanmetrics_calls_total{mise_task_name=~\".+\",mise_task_skipped!=\"true\",span_name=~\"$task\"})",
+          "legendFormat": "{{span_name}}",
+          "interval": "",
+          "hide": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Échecs cumulés par tâche",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "none",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "isVisible": true,
+          "sortBy": "Last (desc)",
+          "calcs": ["last", "max"]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (span_name) (traces_spanmetrics_calls_total{mise_task_name=~\".+\",mise_task_skipped!=\"true\",span_name=~\"$task\",process_exit_code=~\"[1-9][0-9]*\"})",
+          "legendFormat": "{{span_name}}",
+          "interval": "",
+          "hide": false
+        }
+      ]
     }
   ]
 }

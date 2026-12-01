@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-//MISE description="DevEx telemetry stack (Collector + Tempo + Grafana): up/down/status/logs/prune"
+//MISE description="DevEx telemetry stack (Collector + Tempo + Prometheus + Grafana): up/down/status/logs/prune"
 //USAGE arg "[mode]" help="up | down | status | logs | prune" default="status"
 import { join } from 'node:path';
 import { createDefaultDeps, runObs } from '../../scripts/obs.ts';

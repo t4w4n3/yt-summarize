@@ -53,7 +53,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Cascade : quelle tâche a pris du temps ?\n\nOuvrez **Explore** avec la source **Tempo** et lancez `{ span.mise.task.name != \"\" }` : chaque `mise run` apparaît comme une trace, avec ses tâches enfants en cascade (durées, tâches sautées par le cache, codes de sortie).\n\n## Tendances : p95, appels et échecs par tâche\n\nCi-dessous, les panneaux **Prometheus** (source `Prometheus`) : p95 de la durée, appels et échecs cumulés par tâche depuis le démarrage du générateur Tempo (les compteurs sont remis à zéro à chaque redémarrage de Tempo). Filtrez avec le sélecteur **Tâche** en haut du tableau. Les runs sautés par le cache (`mise.task.skipped`) sont exclus, comme dans `mise run metrics`. Le cumul brut est utilisé plutôt qu'une fenêtre `rate[24h]` : avec quelques runs par jour, la fenêtre donne NaN pour les tâches à un seul run et sous-compte le premier run.\n\n## Agrégats par tâche\n\n`mise run metrics` (tableau ou `--json`) : appels, durée moyenne, échecs par tâche, depuis Tempo.\n\n## Stack\n\nCollector (OTLP :4318) → Tempo (:3200) → Prometheus (:9090, métriques générées par Tempo) → cette page. Démarrage : `mise run obs up`."
+        "content": "## Cascade : quelle tâche a pris du temps ?\n\nOuvrez **Explore** avec la source **Tempo** et lancez `{ span.mise.task.name != \"\" }` : chaque `mise run` apparaît comme une trace, avec ses tâches enfants en cascade (durées, tâches sautées par le cache, codes de sortie).\n\n## Tendances : p95, appels et échecs par tâche\n\nCi-dessous, les panneaux **Prometheus** (source `Prometheus`) : p95 de la durée, appels et échecs cumulés par tâche depuis le démarrage du générateur Tempo (les compteurs sont remis à zéro à chaque redémarrage de Tempo). Filtrez avec le sélecteur **Tâche** en haut du tableau. Le p95 et les échecs excluent les runs sautés par le cache (`mise.task.skipped`), comme dans `mise run metrics` ; le panneau Appels compte tous les runs, cache compris, pour que le compteur bouge à chaque `mise run`. Le cumul brut est utilisé plutôt qu'une fenêtre `rate[24h]` : avec quelques runs par jour, la fenêtre donne NaN pour les tâches à un seul run et sous-compte le premier run.\n\n## Agrégats par tâche\n\n`mise run metrics` (tableau ou `--json`) : appels, durée moyenne, échecs par tâche, depuis Tempo.\n\n## Stack\n\nCollector (OTLP :4318) → Tempo (:3200) → Prometheus (:9090, métriques générées par Tempo) → cette page. Démarrage : `mise run obs up`."
       }
     },
     {
@@ -163,7 +163,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (span_name) (traces_spanmetrics_calls_total{mise_task_name=~\".+\",mise_task_skipped!=\"true\",span_name=~\"$task\"})",
+          "expr": "sum by (span_name) (traces_spanmetrics_calls_total{mise_task_name=~\".+\",span_name=~\"$task\"})",
           "legendFormat": "{{span_name}}",
           "interval": "",
           "hide": false

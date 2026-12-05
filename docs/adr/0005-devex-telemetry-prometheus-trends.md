@@ -18,3 +18,7 @@ ADR 0004 gave per-run traces (waterfall + `mise run metrics` aggregates) but no 
 - Span metrics only exist for spans ingested after the generator is enabled; there is no backfill from old traces. Counters reset when Tempo restarts (generator WAL cleared on startup), so cumulative panels restart from zero on `obs up`.
 - Total obs RAM ceiling rises to ~2.3 GiB (Grafana 1 GiB + Tempo 512 MiB + Prometheus 512 MiB + Collector 256 MiB) on a 3.8 GiB host — still on-demand only.
 - Prometheus is loopback-only like the other obs services; Grafana queries it over the compose network (`http://prometheus:9090`).
+
+## Amendment: calls panel counts cache hits
+
+The calls panel now counts every run (real + cache hits): with `mise_task_skipped!="true"` on all panels, a cached `lint`/`test`/`check` run never moved any counter, which reads as "broken" to the operator. The p95 and failures panels keep excluding cache hits (a ~0 s cache hit would skew durations, and a hit is not a failure), matching `mise run metrics` for those two.

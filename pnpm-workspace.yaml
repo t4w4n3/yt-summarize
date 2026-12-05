@@ -4,9 +4,13 @@
 # tandis que minimatch 11, première version corrigée, a supprimé l'API
 # glob→RegExp (makeRe) qu'archunit appelle : l'override casse les 9 tests
 # d'architecture. À retirer dès qu'archunit passe à minimatch 11.
+# GHSA-c859-jr93-m5j4 (minimatch, modérée, escape() sur-appariement) : même
+# situation — corrigeable seulement en minimatch >=11.0.8, que les mêmes
+# archunit/@stryker-mutator (minimatch ^10) ne peuvent pas prendre.
 auditConfig:
   ignoreGhsas:
     - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
 overrides:
   qs: ^6.16.0
   # GHSA-238p-pmpm-9mq7 (katex, low, prototype pollution) via

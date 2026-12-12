@@ -35,7 +35,7 @@ describe('shared/config — unwrapComposeLiteral', () => {
 
   it('leaves ordinary values untouched', () => {
     assert.equal(unwrapComposeLiteral('true'), 'true');
-    assert.equal(unwrapComposeLiteral('microsoft/mai-transcribe-2'), 'microsoft/mai-transcribe-2');
+    assert.equal(unwrapComposeLiteral('microsoft/mai-transcribe-2.5'), 'microsoft/mai-transcribe-2.5');
     assert.equal(unwrapComposeLiteral(''), '');
     // Only a whole-value expression is unwrapped, never a fragment
     assert.equal(unwrapComposeLiteral('a${B:-c}d'), 'a${B:-c}d');
@@ -52,7 +52,7 @@ describe('shared/config — envVar', () => {
   });
 
   it('uses the literal default the compose expression carries, not the code fallback', () => {
-    assert.equal(envVar('${STT_MODEL:-microsoft/mai-transcribe-2}', 'code-default'), 'microsoft/mai-transcribe-2');
+    assert.equal(envVar('${STT_MODEL:-microsoft/mai-transcribe-2.5}', 'code-default'), 'microsoft/mai-transcribe-2.5');
   });
 
   it('uses the fallback for a bare expression', () => {
@@ -96,9 +96,9 @@ describe('shared/config — loadConfig', () => {
     }
   });
 
-  it('keeps the meta/muse-ember-on-google-vertex defaults when the keys are absent', () => {
+  it('keeps the meta/muse-ember-1.1:free-on-google-vertex defaults when the keys are absent', () => {
     const cfg = loadConfig({ LLM_PROVIDER_PIN: '${LLM_PROVIDER_PIN}', LLM_QUANTIZATION: '${LLM_QUANTIZATION}' });
-    assert.equal(cfg.llmModel, 'meta/muse-ember');
+    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1:free');
     assert.equal(cfg.llmProviderPin, 'google-vertex/global');
     assert.equal(cfg.llmQuantization, '');
   });
@@ -270,12 +270,20 @@ describe('shared/config — STT retry bounds', () => {
 });
 
 describe('shared/config — summarization model defaults', () => {
-  it('defaults to meta/muse-ember pinned on the google-vertex/global endpoint, no quantization filter', () => {
+  it('defaults to meta/muse-ember-1.1:free pinned on the google-vertex/global endpoint, no quantization filter', () => {
     // An empty snapshot, so a developer's exported override cannot mask the default.
     const cfg = loadConfig({});
-    assert.equal(cfg.llmModel, 'meta/muse-ember');
+    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1:free');
     assert.equal(cfg.llmProviderPin, 'google-vertex/global');
     assert.equal(cfg.llmQuantization, '');
+  });
+});
+
+describe('shared/config — speech-to-text model default', () => {
+  it('defaults to microsoft/mai-transcribe-2.5 when STT_MODEL is absent', () => {
+    // An empty snapshot, so a developer's exported override cannot mask the default.
+    const cfg = loadConfig({});
+    assert.equal(cfg.sttModel, 'microsoft/mai-transcribe-2.5');
   });
 });
 

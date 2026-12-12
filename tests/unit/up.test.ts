@@ -33,7 +33,7 @@ describe('up — parseDotEnv', () => {
         '# Project defaults. API credentials are intentionally not stored here.',
         'PORT=8080',
         '',
-        'STT_MODEL=microsoft/mai-transcribe-2',
+        'STT_MODEL=microsoft/mai-transcribe-2.5',
         'MULLVAD_PROXY=socks5h://vpn:1080',
         '# LLM_MODEL left to the code default',
         'LLM_THINKING=high',
@@ -41,7 +41,7 @@ describe('up — parseDotEnv', () => {
     );
     assert.deepEqual(parsed, {
       PORT: '8080',
-      STT_MODEL: 'microsoft/mai-transcribe-2',
+      STT_MODEL: 'microsoft/mai-transcribe-2.5',
       MULLVAD_PROXY: 'socks5h://vpn:1080',
       LLM_THINKING: 'high',
     });

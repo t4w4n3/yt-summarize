@@ -96,9 +96,9 @@ describe('shared/config — loadConfig', () => {
     }
   });
 
-  it('keeps the meta/muse-ember-1.1:free-on-google-vertex defaults when the keys are absent', () => {
+  it('keeps the meta/muse-ember-1.1-on-google-vertex defaults when the keys are absent', () => {
     const cfg = loadConfig({ LLM_PROVIDER_PIN: '${LLM_PROVIDER_PIN}', LLM_QUANTIZATION: '${LLM_QUANTIZATION}' });
-    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1:free');
+    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1');
     assert.equal(cfg.llmProviderPin, 'google-vertex/global');
     assert.equal(cfg.llmQuantization, '');
   });
@@ -270,10 +270,10 @@ describe('shared/config — STT retry bounds', () => {
 });
 
 describe('shared/config — summarization model defaults', () => {
-  it('defaults to meta/muse-ember-1.1:free pinned on the google-vertex/global endpoint, no quantization filter', () => {
+  it('defaults to meta/muse-ember-1.1 pinned on the google-vertex/global endpoint, no quantization filter', () => {
     // An empty snapshot, so a developer's exported override cannot mask the default.
     const cfg = loadConfig({});
-    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1:free');
+    assert.equal(cfg.llmModel, 'meta/muse-ember-1.1');
     assert.equal(cfg.llmProviderPin, 'google-vertex/global');
     assert.equal(cfg.llmQuantization, '');
   });

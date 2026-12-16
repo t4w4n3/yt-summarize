@@ -66,7 +66,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     sttRetryMaxDelayMs: boundedInt(env.STT_RETRY_MAX_DELAY_MS, 8000, 0),
     sttRetryAfterMaxMs: boundedInt(env.STT_RETRY_AFTER_MAX_MS, 120000, 0),
     llmProvider: envVar(env.LLM_PROVIDER, 'openrouter'),
-    llmModel: envVar(env.LLM_MODEL, 'meta/muse-ember-1.1:free'),
+    llmModel: envVar(env.LLM_MODEL, 'meta/muse-ember-1.1'),
     llmProviderPin: envVarAllowBlank(env.LLM_PROVIDER_PIN, 'google-vertex/global'),
     llmQuantization: envVarAllowBlank(env.LLM_QUANTIZATION, ''),
     llmThinking: envVar(env.LLM_THINKING, 'high'),

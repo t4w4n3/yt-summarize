@@ -34,11 +34,12 @@ interface JobMockOptions {
   statusResponses?: Array<{ status: number; body: Record<string, unknown> }>;
   createError?: { status: number; error: string };
   historyJobs?: Array<Record<string, unknown>>;
+  forceSearchState?: string;
 }
 
 function installJobMock(
   page: Page,
-  { jobStates = [], statusResponses = [], createError, historyJobs = [] }: JobMockOptions,
+  { jobStates = [], statusResponses = [], createError, historyJobs = [], forceSearchState }: JobMockOptions,
 ) {
   let pollIndex = 0;
   let posts = 0;
@@ -91,10 +92,12 @@ function installJobMock(
     const offset = Number.isInteger(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
     const jobs = filtered.slice(offset, offset + limit);
     const total = filtered.length;
+    const searchState =
+      forceSearchState && q ? forceSearchState : !q ? 'none' : filtered.length > 0 ? 'ok' : 'no-match';
     return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ jobs, total, limit, offset, hasMore: offset + jobs.length < total }),
+      body: JSON.stringify({ jobs, total, limit, offset, hasMore: offset + jobs.length < total, searchState }),
     });
   });
   return { posts: () => posts, bodies: () => bodies };
@@ -458,6 +461,48 @@ test('history search resets pagination to the first filtered page', async ({ pag
   await expect(page.locator('#history-list li')).toHaveCount(9);
   await expect(page.locator('#history-count')).toContainText('9 OF 9');
   await expect(page.locator('#history-load-more')).toBeHidden();
+});
+
+// Spec: HISTORY-SEARCH S15 S17 (D10, D29) — excerpts render with the matched form highlighted
+test('history search shows excerpts with marked matched words', async ({ page }) => {
+  installJobMock(page, {
+    jobStates: [],
+    historyJobs: [
+      {
+        jobId: HISTORY_ID_ALPHA,
+        status: 'done',
+        title: 'Mémoire et attention',
+        lang: 'fr',
+        createdAt: '2026-02-01T00:00:00.000Z',
+        updatedAt: '2026-02-01T00:00:00.000Z',
+        excerpts: ["La **mémoire** de travail soutient l'**attention** durable."],
+      },
+    ],
+  });
+  await page.goto('/');
+  await page.fill('#history-search', 'mémoire');
+  const item = page.locator('#history-list li').first();
+  await expect(item).toContainText('La mémoire de travail soutient');
+  await expect(item.locator('mark')).toHaveCount(2);
+  await expect(item.locator('mark').first()).toHaveText('mémoire');
+});
+
+// Spec: HISTORY-SEARCH S19 (D9, D28, D30) — zero results show their own message
+test('history search with no match shows NO MATCHING NOTES, not the empty message', async ({ page }) => {
+  installJobMock(page, { jobStates: [], historyJobs: HISTORY_JOBS, forceSearchState: 'no-match' });
+  await page.goto('/');
+  await page.fill('#history-search', 'zzzqq');
+  await expect(page.locator('#history-empty')).toBeVisible();
+  await expect(page.locator('#history-empty')).toHaveText('NO MATCHING NOTES');
+});
+
+// Spec: HISTORY-SEARCH S20 (D13, D28, D30) — tool words only show their own message
+test('history search with tool words only shows ONLY COMMON WORDS', async ({ page }) => {
+  installJobMock(page, { jobStates: [], historyJobs: HISTORY_JOBS, forceSearchState: 'tool-words-only' });
+  await page.goto('/');
+  await page.fill('#history-search', 'de le the');
+  await expect(page.locator('#history-empty')).toBeVisible();
+  await expect(page.locator('#history-empty')).toHaveText('ONLY COMMON WORDS');
 });
 
 test('mobile layout keeps the form usable with no horizontal overflow', async ({ page }) => {

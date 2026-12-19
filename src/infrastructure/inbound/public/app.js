@@ -39,6 +39,7 @@
   let historyHasMore = false;
   let historyTotal = null;
   let historyLoading = false;
+  let historySearchState = 'none';
 
   const STORAGE_KEY = 'summarize-yt:lastJobId';
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -547,12 +548,29 @@
     }
   }
 
+  // Server excerpt markers are **word**; split on them and build text
+  // nodes plus <mark> elements only, never innerHTML.
+  function appendExcerpt(container, excerpt) {
+    excerpt.split('**').forEach((part, index) => {
+      if (!part) return;
+      if (index % 2 === 1) {
+        const mark = document.createElement('mark');
+        mark.textContent = part;
+        container.append(mark);
+      } else {
+        container.append(document.createTextNode(part));
+      }
+    });
+  }
+
   function createHistoryItem(job) {
     const item = document.createElement('li');
     item.dataset.jobId = job.jobId;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'history-item';
+    const main = document.createElement('span');
+    main.className = 'history-main';
     const title = document.createElement('span');
     title.className = 'history-title';
     title.textContent = job.title || 'Untitled study note';
@@ -560,15 +578,31 @@
     meta.className = 'history-meta';
     const lang = job.lang && job.lang !== 'en' ? ` · ${job.lang.toUpperCase()}` : '';
     meta.textContent = `${formatHistoryDate(job.createdAt)}${lang}`;
-    button.append(title, meta);
+    main.append(title, meta);
+    button.append(main);
+    if (Array.isArray(job.excerpts)) {
+      for (const excerpt of job.excerpts) {
+        if (typeof excerpt !== 'string' || !excerpt) continue;
+        const block = document.createElement('span');
+        block.className = 'history-excerpt';
+        appendExcerpt(block, excerpt);
+        button.append(block);
+      }
+    }
     button.addEventListener('click', () => openHistoryJob(job.jobId));
     item.append(button);
     return item;
   }
 
+  function historyEmptyText() {
+    if (historySearchState === 'no-match') return 'NO MATCHING NOTES';
+    if (historySearchState === 'tool-words-only') return 'ONLY COMMON WORDS';
+    return 'NO NOTES YET';
+  }
+
   function appendHistory(jobs) {
     for (const job of jobs) historyList.append(createHistoryItem(job));
-    historyEmpty.textContent = 'NO NOTES YET';
+    historyEmpty.textContent = historyEmptyText();
     historyEmpty.hidden = historyLoaded > 0;
   }
 
@@ -593,6 +627,8 @@
       historyLoaded = offset + jobs.length;
       historyTotal = typeof data.total === 'number' ? data.total : null;
       historyHasMore = typeof data.hasMore === 'boolean' ? data.hasMore : jobs.length >= HISTORY_PAGE_SIZE;
+      historySearchState =
+        typeof data.searchState === 'string' ? data.searchState : !q ? 'none' : jobs.length > 0 ? 'ok' : 'no-match';
       if (append) appendHistory(jobs);
       else replaceHistory(jobs);
     } catch {
@@ -602,6 +638,7 @@
         historyLoaded = 0;
         historyHasMore = false;
         historyTotal = null;
+        historySearchState = 'none';
         historyList.replaceChildren();
         historyEmpty.hidden = false;
         historyEmpty.textContent = 'HISTORY UNAVAILABLE';

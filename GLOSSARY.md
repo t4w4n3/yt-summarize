@@ -36,3 +36,7 @@ _Avoid_: Archive, log
 **Study note**:
 The Markdown deliverable a done job produces: TL;DR, learnings, concepts, details, and at most three actions — always shorter than the transcript.
 _Avoid_: Summary, note, output
+
+**Bot wall**:
+A refusal by YouTube, driven by the reputation of the download exit IP, that demands a sign-in to confirm the caller is not a bot. The same video may succeed minutes later, from the same or another exit IP.
+_Avoid_: Anti-bot block, bot check, login wall

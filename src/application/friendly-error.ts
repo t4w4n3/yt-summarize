@@ -7,6 +7,8 @@
  * Details stay in the worker logs (`console.error` on the full error).
  * Pure function — no I/O, no config.
  */
+
+import { isBotWall } from '../domain/youtube/bot-wall.ts';
 import { type StagedError, StageError } from './errors.ts';
 
 export function stageOf(error: unknown): string | null {
@@ -19,6 +21,10 @@ export function friendlyError(error: unknown): string {
   if (error instanceof StageError) {
     if (error.stage === 'downloading') {
       const searchable = `${error.message} ${error.details}`.toLowerCase();
+      // Bot wall before infra: a refusal detail may also mention the proxy,
+      // and the operator action (wait / rotate relay) differs from a network outage.
+      if (isBotWall(searchable))
+        return 'YouTube temporarily blocked this download (bot check on the VPN exit IP). Please try again in a few minutes. If the problem persists, an operator should check the VPN relay and worker logs.';
       const isInfra =
         searchable.includes('connection refused') ||
         searchable.includes('connection timed out') ||

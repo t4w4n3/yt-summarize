@@ -76,6 +76,30 @@ printf 'Great Talk\\n' > "$jobdir/.title"
 exit 0
 `;
 
+// yt-dlp fake: bot-wall refusal (incident wording, curly apostrophe) for the
+// first `failTimes` invocations — counted in $jobdir/.attempts — then success.
+function botWallFake(failTimes: number): string {
+  return `
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then output="$a"; fi
+  prev="$a"
+done
+jobdir="$(dirname "$output")"
+count=0
+if [ -f "$jobdir/.attempts" ]; then count=$(cat "$jobdir/.attempts"); fi
+count=$((count + 1))
+printf '%s' "$count" > "$jobdir/.attempts"
+if [ "$count" -le ${failTimes} ]; then
+  echo "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication." >&2
+  exit 1
+fi
+printf 'Great Talk\\n' > "$jobdir/.title"
+: > "$jobdir/audio.webm"
+exit 0
+`;
+}
+
 // ffmpeg fake: last arg is the wav output path; write a small file there.
 const FAKE_FFMPEG = `
 wav=""
@@ -316,6 +340,138 @@ describe('download — yt-dlp wrapper', () => {
       assert.match((error as StageError).message, /exit code 1/);
       return true;
     });
+  });
+
+  it('retries a bot-wall refusal twice then succeeds (delays 30s, 2min, journalised)', async () => {
+    jobDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-test-'));
+    delete process.env.MULLVAD_ENABLED;
+    installFake('yt-dlp', botWallFake(2));
+    withPath();
+    const delays: number[] = [];
+    const result = await download(
+      { url: 'https://youtu.be/abc' },
+      {
+        ...baseContext(jobDir),
+        sleep: async (ms: number) => {
+          delays.push(ms);
+        },
+      },
+    );
+    assert.equal(result.title, 'Great Talk');
+    assert.match(result.audioPath, /audio\.webm$/);
+    assert.equal(
+      fs.readFileSync(path.join(jobDir, '.attempts'), 'utf8'),
+      '3',
+      'attempts=3 (2 bot-wall refusals + 1 success) expected',
+    );
+    assert.deepEqual(delays, [30000, 120000], `delays=${JSON.stringify(delays)} ⇒ expected [30000, 120000]`);
+    const log = fs.readFileSync(path.join(jobDir, 'stage.log'), 'utf8');
+    assert.match(log, /bot wall, retry 1\/2 in 30000ms/, `stage.log must journal retry 1/2, got:\n${log}`);
+    assert.match(log, /bot wall, retry 2\/2 in 120000ms/, `stage.log must journal retry 2/2, got:\n${log}`);
+  });
+
+  it('gives up after 3 attempts when every try hits the bot wall', async () => {
+    jobDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-test-'));
+    delete process.env.MULLVAD_ENABLED;
+    installFake('yt-dlp', botWallFake(99));
+    withPath();
+    const delays: number[] = [];
+    await assert.rejects(
+      download(
+        { url: 'https://youtu.be/abc' },
+        {
+          ...baseContext(jobDir),
+          sleep: async (ms: number) => {
+            delays.push(ms);
+          },
+        },
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof StageError);
+        assert.equal((error as StageError).stage, 'downloading');
+        assert.match((error as StageError).message, /exit code 1/);
+        return true;
+      },
+    );
+    assert.equal(fs.readFileSync(path.join(jobDir, '.attempts'), 'utf8'), '3', 'attempts=3 expected, then give up');
+    assert.deepEqual(delays, [30000, 120000], `delays=${JSON.stringify(delays)} ⇒ expected [30000, 120000]`);
+  });
+
+  it('does not retry a non-bot-wall yt-dlp failure', async () => {
+    jobDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-test-'));
+    delete process.env.MULLVAD_ENABLED;
+    installFake(
+      'yt-dlp',
+      `
+      prev=""
+      for a in "$@"; do
+        if [ "$prev" = "-o" ]; then output="$a"; fi
+        prev="$a"
+      done
+      jobdir="$(dirname "$output")"
+      count=0
+      if [ -f "$jobdir/.attempts" ]; then count=$(cat "$jobdir/.attempts"); fi
+      count=$((count + 1))
+      printf '%s' "$count" > "$jobdir/.attempts"
+      echo "ERROR: [youtube] abc: Private video" >&2
+      exit 1
+      `,
+    );
+    withPath();
+    const delays: number[] = [];
+    await assert.rejects(
+      download(
+        { url: 'https://youtu.be/abc' },
+        {
+          ...baseContext(jobDir),
+          sleep: async (ms: number) => {
+            delays.push(ms);
+          },
+        },
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof StageError);
+        assert.equal((error as StageError).stage, 'downloading');
+        return true;
+      },
+    );
+    assert.equal(fs.readFileSync(path.join(jobDir, '.attempts'), 'utf8'), '1', 'attempts=1 expected, no retry');
+    assert.deepEqual(delays, [], `delays=${JSON.stringify(delays)} ⇒ expected [] (no pause)`);
+  });
+
+  it('aborts the pause between retries when the job is cancelled', async () => {
+    jobDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-test-'));
+    delete process.env.MULLVAD_ENABLED;
+    installFake('yt-dlp', botWallFake(99));
+    withPath();
+    const ac = new AbortController();
+    const delays: number[] = [];
+    await assert.rejects(
+      download(
+        { url: 'https://youtu.be/abc' },
+        {
+          ...baseContext(jobDir),
+          signal: ac.signal,
+          sleep: async (ms: number) => {
+            delays.push(ms);
+            ac.abort();
+            throw new DOMException('The operation was aborted.', 'AbortError');
+          },
+        },
+      ),
+      (error: unknown) => {
+        assert.ok(error instanceof StageError);
+        assert.equal((error as StageError).stage, 'downloading');
+        assert.match((error as StageError).message, /cancelled/, `abort during pause ⇒ cancelled, got: ${error}`);
+        return true;
+      },
+    );
+    assert.equal(
+      fs.readFileSync(path.join(jobDir, '.attempts'), 'utf8'),
+      '1',
+      'attempts=1 expected, abort stops retry',
+    );
+    assert.deepEqual(delays, [30000], `delays=${JSON.stringify(delays)} ⇒ expected [30000] (first pause aborted)`);
   });
 
   it('propagates timeoutMs to runProcess', async () => {

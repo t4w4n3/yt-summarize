@@ -52,6 +52,44 @@ describe('application — friendlyError', () => {
     assert.match(msg, /download service is temporarily unavailable/);
   });
 
+  it('downloading bot-wall failures map to the dedicated bot-wall message (incident 2026-12-16)', () => {
+    const msg = friendlyError(
+      new StageError(
+        'downloading failed with exit code 1.',
+        'downloading',
+        'ERROR: [youtube] lO8TXsXXNvM: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.',
+      ),
+    );
+    assert.equal(
+      msg,
+      'YouTube temporarily blocked this download (bot check on the VPN exit IP). Please try again in a few minutes. If the problem persists, an operator should check the VPN relay and worker logs.',
+      `bot-wall details must map to the dedicated message verbatim, got: ${msg}`,
+    );
+  });
+
+  it('bot wall wins over infra keywords in the same details (classification order)', () => {
+    const msg = friendlyError(
+      new StageError(
+        'downloading failed with exit code 1.',
+        'downloading',
+        'ERROR: Sign in to confirm you’re not a bot (proxy socks5h://vpn:1080)',
+      ),
+    );
+    assert.match(msg, /temporarily blocked this download/, `bot-wall+proxy must map to bot-wall message, got: ${msg}`);
+    assert.equal(msg.includes('socks5h://vpn:1080'), false, `proxy URL must not leak, got: ${msg}`);
+  });
+
+  it('age-gate sign-in is not a bot wall: falls through to the generic downloading message', () => {
+    const msg = friendlyError(
+      new StageError('downloading failed with exit code 1.', 'downloading', 'Sign in to confirm your age.'),
+    );
+    assert.equal(
+      msg,
+      'YouTube could not provide this video. Check that it is public and the URL is correct.',
+      `age-gate must keep the generic message, got: ${msg}`,
+    );
+  });
+
   it('transcribing model-missing passes through verbatim', () => {
     assert.equal(friendlyError(new StageError('the model is missing', 'transcribing')), 'the model is missing');
   });

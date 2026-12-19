@@ -29,9 +29,17 @@ _Avoid_: Output, file, temp file
 The furthest valid artifact a re-queued job restarts from: valid `transcript.txt` skips to summarizing, valid `audio.wav` to transcribing, usable downloaded audio to converting.
 _Avoid_: Checkpoint, restart point, retry offset
 
+**Keyword**:
+One content word typed to find a study note in History. A search may contain several keywords, and a matching study note must contain every keyword in its title or its body. Common tool words are not keywords.
+_Avoid_: Query, search term, search string
+
 **History**:
-The list of a job's finished study notes, newest first, searchable by title. Only `done` jobs appear; a history entry opens the stored study note without re-running the pipeline.
+The list of a job's finished study notes, newest first by default, searchable by keywords in the title or the study note. Only `done` jobs appear; a history entry opens the stored study note without re-running the pipeline.
 _Avoid_: Archive, log
+
+**Excerpt**:
+A short passage of a study note body around a matched keyword, shown in History so the reader can check the match before opening the note. The matched word form from the note stands out.
+_Avoid_: Snippet, preview, context
 
 **Study note**:
 The Markdown deliverable a done job produces: TL;DR, learnings, concepts, details, and at most three actions — always shorter than the transcript.

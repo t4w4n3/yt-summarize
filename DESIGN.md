@@ -64,7 +64,7 @@ The desktop is a full-bleed dithered work surface beneath a sticky menu bar. The
 
 The primary app window uses a two-column split: source, four-stage pipeline, single status line, and history on the left, rendered note on the right. A title bar frames the window; there is no status bar — the status line under the pipeline is the only textual job state. The desktop form uses 30px internal padding; mobile reduces this to 18px and stacks source over output. At 500px and below, the URL field and action stack, and output content remains naturally scrollable.
 
-The history is a plain list under the source column: finished notes only, newest first, with a title search. Selecting an entry opens that note in the output column; job identifiers are never shown.
+The history is a plain list under the source column: finished notes only, newest first by default, with a keyword search over titles and note bodies. Selecting an entry opens that note in the output column; job identifiers are never shown.
 
 ## Elevation & Depth
 
@@ -114,8 +114,8 @@ All controls and windows use square corners (`0`). Borders are black and general
 
 ### History List
 
-- **Style:** Square list items (1px ink border) with the note title and its date/language as muted metadata; hover paints the item lime.
-- **State:** An empty history says `NO NOTES YET`; titles are rendered as text, never as HTML. The search field filters by title through the `?q=` query parameter.
+- **Style:** Square list items (1px ink border) with the note title and its date/language as muted metadata; hover paints the item lime. Search results add one muted excerpt per matched body keyword, with the matched word highlighted.
+- **State:** An empty history says `NO NOTES YET`; a search with no match says `NO MATCHING NOTES`, and a search with common words only says `ONLY COMMON WORDS`. Titles and excerpts render as text, never as HTML. The search field filters by keywords in the title or the note body through the `?q=` query parameter; results rank by title matches, then newest first.
 - **Pagination:** The list loads 10 notes at a time; a square `LOAD MORE` button under the list appends the next page and hides when the last page is reached, with a muted `N OF M` count next to it. Searching restarts at the first filtered page.
 
 ### Pipeline Track

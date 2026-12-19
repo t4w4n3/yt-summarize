@@ -267,6 +267,22 @@ export function countDoneJobs(db: DatabaseSync, search?: string): number {
   return Number(row.c);
 }
 
+/** Every done job, newest first: the rows the history-search index is built from. */
+export function listAllDoneJobs(db: DatabaseSync): Job[] {
+  const rows = db
+    .prepare(`SELECT * FROM jobs WHERE status = ? ORDER BY created_at DESC, updated_at DESC, id DESC`)
+    .all(STATUS.DONE);
+  return rows.map((row) => jobDbRowToJob(asJobDbRow(row)));
+}
+
+/** Done-corpus fingerprint: count + newest updated_at. Changes when a note finishes or the corpus is pruned. */
+export function doneFingerprint(db: DatabaseSync): string {
+  const row = db
+    .prepare(`SELECT COUNT(*) AS c, COALESCE(MAX(updated_at), '') AS m FROM jobs WHERE status = ?`)
+    .get(STATUS.DONE) as { c: number; m: string };
+  return `${row.c}:${row.m}`;
+}
+
 export function countActiveJobs(db: DatabaseSync): number {
   const row = db
     .prepare(`SELECT COUNT(*) AS c FROM jobs WHERE status IN (?, ?)`)

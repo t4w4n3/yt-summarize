@@ -6,15 +6,31 @@ import express from 'express';
 import helmet from 'helmet';
 import type { Job, JobStatus } from '../../domain/job/entity.ts';
 import { normalizeLang } from '../../domain/lang.ts';
+import { buildSearchIndex, type SearchIndex, searchIndex } from '../../domain/search/history-search.ts';
 import { extractVideoIdFromUrl, validateYouTubeUrl } from '../../domain/youtube/validation.ts';
 import { loadConfig } from '../../shared/config.ts';
-import { createSqliteJobStore, openDatabase } from '../outbound/sqlite/job-store.ts';
+import { createSqliteJobStore, doneFingerprint, listAllDoneJobs, openDatabase } from '../outbound/sqlite/job-store.ts';
 
 const runtimeConfig = loadConfig(process.env);
 const app = express();
 const db = openDatabase();
 const store = createSqliteJobStore(db);
 const publicDir = path.join(import.meta.dirname, 'public');
+
+// History keyword search (D26): in-memory index rebuilt from done rows.
+// The fingerprint check before a search picks up notes finished by the
+// worker while this process runs, well inside the five-minute bound.
+let searchIndexCache: SearchIndex = buildSearchIndex(listAllDoneJobs(db));
+let searchIndexFingerprint = doneFingerprint(db);
+
+function freshSearchIndex(): SearchIndex {
+  const fingerprint = doneFingerprint(db);
+  if (fingerprint !== searchIndexFingerprint) {
+    searchIndexCache = buildSearchIndex(listAllDoneJobs(db));
+    searchIndexFingerprint = fingerprint;
+  }
+  return searchIndexCache;
+}
 
 app.disable('x-powered-by');
 
@@ -147,11 +163,12 @@ interface PublicJob {
   lang: string | null;
   createdAt: string;
   updatedAt: string;
+  excerpts?: readonly string[];
 }
 
-function publicJob(job: Job | null): PublicJob | null {
+function publicJob(job: Job | null, excerpts?: readonly string[]): PublicJob | null {
   if (!job) return null;
-  return {
+  const pub: PublicJob = {
     jobId: job.id,
     status: job.status,
     stage: job.stage,
@@ -162,6 +179,8 @@ function publicJob(job: Job | null): PublicJob | null {
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
   };
+  if (excerpts !== undefined) pub.excerpts = excerpts;
+  return pub;
 }
 
 interface CreateBody {
@@ -222,9 +241,24 @@ app.get('/api/jobs', (req: Request, res: Response) => {
       return res.status(400).json({ error: 'The offset must be an integer between 0 and 10000.' });
     }
   }
-  const jobs = store.listDone(limit, search, offset).map(publicJob);
-  const total = store.countDone(search);
-  return res.json({ jobs, total, limit, offset, hasMore: offset + jobs.length < total });
+  if (!search?.trim()) {
+    const jobs = store.listDone(limit, search, offset).map((job) => publicJob(job));
+    const total = store.countDone(search);
+    return res.json({ jobs, total, limit, offset, hasMore: offset + jobs.length < total, searchState: 'none' });
+  }
+  const page = searchIndex(freshSearchIndex(), search.trim(), limit, offset);
+  const jobs = page.hits.flatMap((hit) => {
+    const job = store.get(hit.note.id);
+    return job ? [publicJob(job, hit.excerpts)] : [];
+  });
+  return res.json({
+    jobs,
+    total: page.total,
+    limit,
+    offset,
+    hasMore: offset + jobs.length < page.total,
+    searchState: page.state,
+  });
 });
 
 app.get('/api/jobs/:id', (req: Request<{ id: string }>, res: Response) => {

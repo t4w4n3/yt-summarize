@@ -10,7 +10,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
 import type { Job } from '../../src/domain/job/entity.ts';
-import { createSqliteJobStore } from '../../src/infrastructure/outbound/sqlite/job-store.ts';
+import {
+  createSqliteJobStore,
+  doneFingerprint,
+  listAllDoneJobs,
+} from '../../src/infrastructure/outbound/sqlite/job-store.ts';
 
 const SCHEMA = `
   CREATE TABLE jobs (
@@ -261,6 +265,28 @@ describe('JobStore (SQLite adapter)', () => {
       'countDone("100%_") must be 1 and match literally, not as LIKE wildcards',
     );
     assert.equal(store.countDone('delta'), 0, 'countDone("delta") must be 0');
+  });
+
+  it('listAllDoneJobs returns every done job; doneFingerprint tracks done-corpus changes', () => {
+    const store = freshStore();
+    assert.ok(db);
+    const emptyFingerprint = doneFingerprint(db);
+    assert.deepEqual(listAllDoneJobs(db), [], 'empty store: listAllDoneJobs must be []');
+    for (const id of ['old', 'new']) {
+      const job = must(store.create({ id, url: 'https://youtu.be/AAAAAAAAAAA', videoId: id, lang: 'fr' }));
+      must(store.claimNext());
+      must(store.markDone(job.id, `Title ${id}`, '# note'));
+    }
+    must(store.create({ id: 'pending', url: 'https://youtu.be/BBBBBBBBBBB', videoId: 'pending' }));
+    const all = listAllDoneJobs(db);
+    assert.equal(all.length, 2, 'listAllDoneJobs must return the 2 done jobs, not the queued one');
+    assert.deepEqual(all.map((j) => j.id).sort(), ['new', 'old'], 'listAllDoneJobs ids must be the done jobs');
+    const fingerprint = doneFingerprint(db);
+    assert.notEqual(fingerprint, emptyFingerprint, 'fingerprint must change when notes finish');
+    assert.equal(doneFingerprint(db), fingerprint, 'fingerprint must be stable with no corpus change');
+    must(store.claimNext());
+    must(store.markDone('pending', 'Now done', '# note'));
+    assert.notEqual(doneFingerprint(db), fingerprint, 'fingerprint must change when another note finishes');
   });
 
   it('countActive counts queued + running jobs only, not terminal ones', () => {

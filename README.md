@@ -69,7 +69,7 @@ MULLVAD_ACCOUNT=<16 digits> mise run mullvad init
 Notes:
 
 - Private key + WireGuard config live at `~/.local/mullvad-poc/` (mode 600 — never share; only the public key goes to mullvad.net).
-- YouTube blacklists exit IPs over time: run `mise run mullvad scan` to find a relay that works, then `mise run mullvad init -i <addr> -r <relay>`.
+- YouTube blacklists exit IPs over time: run `mise run mullvad scan` to find a relay that works, then `mise run mullvad init -i <addr> -r <relay>`. A transient refusal (bot wall: YouTube demands a sign-in to confirm the caller is not a bot) is retried automatically by the download stage (3 attempts, 30 s then 2 min pauses) before the job fails with a dedicated message; if the refusal persists, rotate the relay as above.
 - Without a config, the `vpn` service stays down cleanly and the stack still starts. To download directly (datacenter IP, often blocked), set `MULLVAD_ENABLED=false` in `.env`.
 - `mise run doctor` reports a missing Mullvad config.
 - **Upgrading from host networking (P2):** if your `.env` still sets `MULLVAD_PROXY=socks5h://127.0.0.1:1080`, change it to `socks5h://vpn:1080` — the worker no longer shares the host network namespace, so `127.0.0.1` no longer reaches the sidecar. (Host-run workers keep `127.0.0.1`.) Verify with `mise run test-dns`.

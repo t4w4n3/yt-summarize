@@ -37,6 +37,15 @@ describe('history search — fold and tokenize (S6, S7)', () => {
       );
     }
   });
+
+  it('keeps NFD combining accents inside one token (S6)', () => {
+    const tokens = tokenize('me\u0301moire');
+    assert.deepEqual(
+      tokens.map((t) => t.folded),
+      ['memoire'],
+      'tokenize(NFD "mémoire") must stay one folded token',
+    );
+  });
 });
 
 describe('history search — query parsing (S5b, S20)', () => {

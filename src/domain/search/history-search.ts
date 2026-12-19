@@ -89,7 +89,7 @@ export function foldWord(word: string): string {
 /** Split text into letter/digit tokens, keeping original offsets. */
 export function tokenize(text: string): Token[] {
   const tokens: Token[] = [];
-  for (const match of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+  for (const match of text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)) {
     const original = match[0];
     const start = match.index;
     tokens.push({ original, folded: foldWord(original), start, end: start + original.length });

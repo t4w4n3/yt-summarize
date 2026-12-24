@@ -35,7 +35,7 @@ mise run up      # builds and starts the stack (app + worker, plus the vpn sidec
 
 Open [http://localhost:8080](http://localhost:8080), paste a YouTube video URL, and submit. The UI polls the job through four stages (downloading → converting → transcribing → summarizing) and renders the Markdown note when done.
 
-The Node toolchain (currently Node 26.13.1) is provided automatically by every `mise run` task, matching the container's `node:26-trixie-slim` image and `package.json` engines.
+The Node toolchain (currently Node 26.15.1) is provided automatically by every `mise run` task, matching the container's `node:26-trixie-slim` image and `package.json` engines.
 
 ## How-to guides
 

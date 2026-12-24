@@ -31,23 +31,24 @@ function stubDeps(statuses: number[]): { deps: CheckDeps; calls: string[]; out: 
 }
 
 describe('check — CHECK_TASKS', () => {
-  it('is doctor, lint, test, security in that order', () => {
-    assert.deepEqual([...CHECK_TASKS], ['doctor', 'lint', 'test', 'security']);
+  it('is doctor, lint, test, security, security-images in that order', () => {
+    assert.deepEqual([...CHECK_TASKS], ['doctor', 'lint', 'test', 'security', 'security-images']);
   });
 });
 
 describe('check — runCheck', () => {
   it('runs every task in order and passes when all succeed', () => {
-    const s = stubDeps([0, 0, 0, 0]);
+    const s = stubDeps([0, 0, 0, 0, 0]);
     const status = runCheck(s.deps);
     assert.equal(status, 0, `exit must be 0, got ${status}`);
-    assert.deepEqual(s.calls, ['doctor', 'lint', 'test', 'security']);
+    assert.deepEqual(s.calls, ['doctor', 'lint', 'test', 'security', 'security-images']);
     assert.deepEqual(s.out, [
       '── mise run doctor',
       '── mise run lint',
       '── mise run test',
       '── mise run security',
-      'all checks passed (doctor, lint, test, security)',
+      '── mise run security-images',
+      'all checks passed (doctor, lint, test, security, security-images)',
     ]);
     assert.deepEqual(s.err, []);
   });
@@ -56,8 +57,12 @@ describe('check — runCheck', () => {
     const s = stubDeps([0, 0, 1, 0]);
     const status = runCheck(s.deps);
     assert.equal(status, 1, `a failing step must exit 1, got ${status}`);
-    assert.deepEqual(s.calls, ['doctor', 'lint', 'test', 'security'], 'a test failure must not stop security');
+    assert.deepEqual(
+      s.calls,
+      ['doctor', 'lint', 'test', 'security', 'security-images'],
+      'a test failure must not stop security',
+    );
     assert.deepEqual(s.err, ['check FAILED (see output above)']);
-    assert.ok(!s.out.includes('all checks passed (doctor, lint, test, security)'));
+    assert.ok(!s.out.includes('all checks passed (doctor, lint, test, security, security-images)'));
   });
 });

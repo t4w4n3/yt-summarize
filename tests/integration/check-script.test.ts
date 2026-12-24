@@ -2,7 +2,7 @@
  * Integration tests for the check mise task (.mise/tasks/check.ts).
  *
  * Under the unified architecture mise owns the gate graph: check declares
- * only `depends=["doctor", "lint", "test", "security"]` (never `sources`),
+ * only `depends=["doctor", "lint", "test", "security", "security-images"]` (never `sources`),
  * mise runs those in parallel (jobs=8) and caches each leaf by content hash.
  * The task binary itself is the success summary — failure propagation and
  * "see every failure" reporting belong to the mise scheduler
@@ -71,10 +71,10 @@ function readTaskSource(): string {
 }
 
 describe('check task', () => {
-  it('declares doctor, lint, test and security in depends order, never sources', () => {
+  it('declares doctor, lint, test, security and security-images in depends order, never sources', () => {
     const source = readTaskSource();
     assert.ok(
-      source.includes('depends=["doctor", "lint", "test", "security"]'),
+      source.includes('depends=["doctor", "lint", "test", "security", "security-images"]'),
       `expected the depends aggregator declaration, got:\n${source}`,
     );
     assert.ok(!source.includes('sources='), 'an aggregator must never declare sources');
@@ -84,7 +84,10 @@ describe('check task', () => {
     const f = makeFixture();
     const run = runTask(f);
     assert.equal(run.status, 0, `exit code must be 0, got ${run.status}; stdout: ${run.stdout}; stderr: ${run.stderr}`);
-    assert.ok(run.stdout.includes('all checks passed (doctor, lint, test, security)'), `got: ${run.stdout}`);
+    assert.ok(
+      run.stdout.includes('all checks passed (doctor, lint, test, security, security-images)'),
+      `got: ${run.stdout}`,
+    );
     assert.ok(!fs.existsSync(path.join(f.state, 'calls.log')), 'the aggregator must not spawn subtasks itself');
   });
 });

@@ -1,9 +1,9 @@
 // Full gate — TypeScript port of .mise/tasks/check.sh.
-// Runs doctor + lint + test + security through mise, collecting the
-// statuses so one failing step does not stop the others.
+// Runs doctor + lint + test + security + security-images through mise,
+// collecting the statuses so one failing step does not stop the others.
 import { spawnSync } from 'node:child_process';
 
-export const CHECK_TASKS = ['doctor', 'lint', 'test', 'security'] as const;
+export const CHECK_TASKS = ['doctor', 'lint', 'test', 'security', 'security-images'] as const;
 
 export interface CheckDeps {
   run: (task: string) => number;
@@ -22,7 +22,7 @@ export function runCheck(deps: CheckDeps): number {
     deps.printErr('check FAILED (see output above)');
     return 1;
   }
-  deps.print('all checks passed (doctor, lint, test, security)');
+  deps.print('all checks passed (doctor, lint, test, security, security-images)');
   return 0;
 }
 

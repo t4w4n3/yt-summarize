@@ -3,7 +3,7 @@
 # Keep node in sync with image/Dockerfile (node:26-trixie-slim) and package.json engines (>=26).
 # Keep pnpm in sync with package.json packageManager and the pnpm install line in image/Dockerfile.
 [tools]
-node = "26.13.1"
+node = "26.15.1"
 pnpm = "12.29.0"
 # podman-compose >=1.5 (here latest 1.6) via pipx: its CMD healthchecks are
 # serialized as JSON (no /bin/sh), which the distroless app healthcheck needs.

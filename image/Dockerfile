@@ -9,7 +9,7 @@
 # voir leurs stages.
 # Les stages payants sont de simples appels HTTPS à OpenRouter.
 
-FROM node:26.13.1-trixie-slim@sha256:a5a5adfee3013de54504e0e6aff49993acf7daed072e86be75b8818c0f6ac258 AS base
+FROM node:26.15.1-trixie-slim@sha256:a266399daba0040fc86e4be2b4f076df939265fe7f924814e71542bba94f9c9c AS base
 
 # bash n'est plus installé ici : seul le vpn en a besoin (wg-quick est un
 # script bash), et il ne descend plus de `base` (voir son stage) — il
@@ -29,12 +29,12 @@ RUN chown -R node:node /app
 
 # ---- app: distroless Node (zero shell, zero curl) ----
 # The slim `base` above is only a builder (pnpm install + src); the app runtime is
-# distroless nodejs26 (same Node v26.13.1) with no /bin/sh and no curl. Two consequences
+# distroless nodejs26 (same Node v26.15.1) with no /bin/sh and no curl. Two consequences
 # (guarded by the arch test): no shell entrypoint — ENTRYPOINT/CMD run node directly,
 # and the old `mkdir -p /data` is already done by job-store (fs.mkdirSync).
 # UID 1000 explicit: distroless has no `node` user, but the app must keep uid 1000 to
 # share the jobs-data volume with the worker (USER node = uid 1000 in the slim images).
-FROM gcr.io/distroless/nodejs26-debian13@sha256:521609dbb1ecdefd4c4f2bd25425b51b0b063f9f3935b80f6194a16e1a999f95 AS app
+FROM gcr.io/distroless/nodejs26-debian13@sha256:b2334fd4b1c07cff92a6b30e3bf9878f2317ef5aeb8e78a73133b7e5bf3ca0ab AS app
 COPY --from=base /app /app
 COPY --from=base --chown=1000:1000 /data /data
 WORKDIR /app
@@ -55,7 +55,7 @@ USER 1000
 # would need a distroless binary-copy image (see todo.md).
 # pipx is build-only: it installs yt-dlp into /opt/pipx (a venv the runtime
 # python3 executes) and is then purged in the same layer, so it does not ship.
-FROM node:26.13.1-trixie-slim@sha256:a5a5adfee3013de54504e0e6aff49993acf7daed072e86be75b8818c0f6ac258 AS worker
+FROM node:26.15.1-trixie-slim@sha256:a266399daba0040fc86e4be2b4f076df939265fe7f924814e71542bba94f9c9c AS worker
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates=20250419+deb13u1 \
       ffmpeg=7:7.1.5-0+deb13u1 \
@@ -81,7 +81,7 @@ USER node
 # therefore starts from the same pinned slim base as the worker and copies
 # src/vpn only. npm is purged: the runtime only needs the node binary itself.
 # Versions épinglées (hadolint DL3008) — voir la note sur `base`.
-FROM node:26.13.1-trixie-slim@sha256:a5a5adfee3013de54504e0e6aff49993acf7daed072e86be75b8818c0f6ac258 AS vpn
+FROM node:26.15.1-trixie-slim@sha256:a266399daba0040fc86e4be2b4f076df939265fe7f924814e71542bba94f9c9c AS vpn
 RUN apt-get update && apt-get install -y --no-install-recommends \
       bash=5.2.37-2+b10 \
       iproute2=6.15.0-1 \

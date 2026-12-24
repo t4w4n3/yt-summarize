@@ -451,7 +451,7 @@ describe('architecture — layer dependencies (archunit)', () => {
     }
     const vpn = stages.get('vpn') ?? '';
     assert.equal(
-      /^FROM\s+node:26\.13\.1-trixie-slim@sha256:\S+\s+AS\s+vpn/m.test(vpn),
+      /^FROM\s+node:26\.15\.1-trixie-slim@sha256:\S+\s+AS\s+vpn/m.test(vpn),
       true,
       'vpn stage: expected its own pinned slim FROM (not FROM base, otherwise it inherits the whole app/worker tree, pnpm and node_modules)',
     );
@@ -514,8 +514,20 @@ describe('architecture — layer dependencies (archunit)', () => {
       'Dockerfile must define base+app+worker+vpn stages (one Dockerfile, three images)',
     );
     const app = stages.get('app') ?? '';
+    const base = stages.get('base') ?? '';
     const worker = stages.get('worker') ?? '';
     const vpn = stages.get('vpn') ?? '';
+    for (const { stageName, stage } of [
+      { stageName: 'base', stage: base },
+      { stageName: 'worker', stage: worker },
+      { stageName: 'vpn', stage: vpn },
+    ]) {
+      assert.equal(
+        stage.includes('node:26.15.1-trixie-slim@sha256:'),
+        true,
+        `${stageName} stage: expected node 26.15.1 trixie-slim base pinned by digest (26.13.1 bases carry HIGH Debian advisories)`,
+      );
+    }
     assert.equal(
       app.includes('distroless/nodejs26-debian13'),
       true,

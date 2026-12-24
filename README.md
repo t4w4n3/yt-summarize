@@ -72,6 +72,7 @@ Notes:
 - YouTube blacklists exit IPs over time: run `mise run mullvad scan` to find a relay that works, then `mise run mullvad init -i <addr> -r <relay>`. A transient refusal (bot wall: YouTube demands a sign-in to confirm the caller is not a bot) is retried automatically by the download stage (3 attempts, 30 s then 2 min pauses) before the job fails with a dedicated message; if the refusal persists, rotate the relay as above.
 - Without a config, the `vpn` service stays down cleanly and the stack still starts. To download directly (datacenter IP, often blocked), set `MULLVAD_ENABLED=false` in `.env`.
 - `mise run doctor` reports a missing Mullvad config.
+- **Reboots:** rootless bridges lose external egress if pasta starts before DHCP finishes (host default route/DNS not yet up) — downloads then fail with network timeouts until pasta is restarted. Run `mise run install-boot-guard` once per host: `podman-restart` then waits for the host network before autostarting containers. After any reboot, verify with `mise run test-dns`.
 - **Upgrading from host networking (P2):** if your `.env` still sets `MULLVAD_PROXY=socks5h://127.0.0.1:1080`, change it to `socks5h://vpn:1080` — the worker no longer shares the host network namespace, so `127.0.0.1` no longer reaches the sidecar. (Host-run workers keep `127.0.0.1`.) Verify with `mise run test-dns`.
 
 ### Access the app remotely (optional)
@@ -120,6 +121,7 @@ Everyday commands. Contributor commands (coverage, mutation, lint, security, ful
 | `mise run restore <file> [--yes]`      | Restore volumes from a backup archive (stops the stack, restores, restarts)                                                     |
 | `mise run doctor`                      | Verify tools, Node version, `.env`, and GPG secrets                                                                             |
 | `mise run obs <mode>`                  | DevEx telemetry stack (Collector + Tempo + Prometheus + Grafana): `up`, `down`, `status`, `logs`, `prune` (optional, on demand) |
+| `mise run install-boot-guard`          | Install the boot-time host-network guard for `podman-restart` (once per host; see the Mullvad VPN notes)                        |
 | `mise run metrics [--since <when>]`    | Per-task durations/failures aggregated from DevEx telemetry in Tempo (requires `mise run obs up`)                               |
 
 Aliases: `install` (setup), `start` (up), `stop` (down), `ps` (status), `b` (build), `t` (test), `tl` (test-live), `tc` (test-containers).

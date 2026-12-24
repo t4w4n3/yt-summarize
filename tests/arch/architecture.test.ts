@@ -545,6 +545,26 @@ describe('architecture — layer dependencies (archunit)', () => {
     );
     assert.equal(app.includes('USER 1000'), true, 'app stage: expected numeric USER 1000 (shared data volume uid)');
     assert.equal(worker.includes('ffmpeg='), true, 'worker stage: expected ffmpeg package for convert/transcribe');
+    assert.equal(
+      worker.includes('ffmpeg=7:7.1.6-0+deb13u1'),
+      true,
+      'worker stage: expected ffmpeg pinned at 7.1.6 (fixes the HIGH/CRITICAL ffmpeg advisories trivy image reports)',
+    );
+    assert.equal(
+      worker.includes('pip uninstall -y setuptools'),
+      true,
+      'worker stage: expected setuptools uninstalled from the yt-dlp venv (yt-dlp does not depend on it; its vendored copies and pkg_resources fixtures are HIGH findings)',
+    );
+    assert.equal(
+      worker.includes('/opt/pipx/shared/lib/python3.13/site-packages/pip'),
+      true,
+      'worker stage: expected pip removed from the pipx shared libs (build-only like pipx itself; its vendored SBOM lists setuptools 70.3.0 as HIGH)',
+    );
+    assert.equal(
+      worker.includes('/usr/local/lib/node_modules/npm'),
+      true,
+      'worker stage: expected npm purged from the node image (runtime only needs the node binary; bundled npm deps were HIGH findings)',
+    );
     assert.equal(worker.includes('python3='), true, 'worker stage: expected python3 for yt-dlp');
     assert.equal(worker.includes('yt-dlp=='), true, 'worker stage: expected yt-dlp install for download stage');
     assert.equal(
